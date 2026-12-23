@@ -17,6 +17,7 @@ import time
 from investigator import (COMPACT_PROMPT_VERSION, DEFAULT_MODEL, ORIGINAL_PROMPT_VERSION, PROMPT_VERSION,
                           TEAM_PROMPT_VERSION, diagnose, read_json)
 from checkout_evidence import freeze_checkout
+from evaluation_identity import source_fingerprints
 from observability import LOKI, PROM, finish_view, freeze_observations, new_view, set_log_samples, target
 from werkzeug.exceptions import HTTPException
 
@@ -118,9 +119,7 @@ def run(args):
     group = f"{model.removeprefix('openai/')}-{args.prompt}" if holmes else "offline"
     manifest = {"model": model, "prompt": version if holmes else None,
                 "teamPrompt": TEAM_PROMPT_VERSION if holmes and version == PROMPT_VERSION else None,
-                "sources": {file.name: sha256(file.read_bytes()).hexdigest() for file in
-                            (HERE/"investigator.py", HERE/"observability.py", HERE/"holmes-observations.yaml",
-                             HERE/"holmes-models.yaml", HERE/"evaluate.py", CASES)},
+                "sources": source_fingerprints(HERE.parent),
                 "commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=HERE, text=True).strip()}
     manifest_path = args.output / f"{group}.manifest.json"
     if manifest_path.exists() and read(manifest_path) != manifest:
