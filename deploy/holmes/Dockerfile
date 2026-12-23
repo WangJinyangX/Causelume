@@ -1,6 +1,6 @@
 FROM robustadev/holmes:0.49.0@sha256:e17b24d30afb70d1808fd1c03a6c2520b6e91d3cabde25e88872ccedada5f7e2 AS holmes-runtime
 
-RUN apk add --no-cache --upgrade busybox=1.37.0-r34 busybox-binsh=1.37.0-r34 ssl_client=1.37.0-r34 \
+RUN apk add --no-cache --upgrade busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
     libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 sqlite-libs=3.54.1-r1
 
 RUN --mount=type=bind,source=deploy/holmes/requirements.lock,target=/tmp/requirements.lock,ro \
