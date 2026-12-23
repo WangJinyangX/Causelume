@@ -3,3 +3,7 @@
 *.py text eol=lf
 *.js text eol=lf
 *.yml text eol=lf
+# Preserve reviewed upstream legal text bytes, including upstream spacing.
+# The authored catalog retains normal text and whitespace checks.
+deploy/licenses/java-original/** -text -whitespace
+deploy/licenses/java-original/catalog.json text eol=lf whitespace=blank-at-eol,blank-at-eof,space-before-tab

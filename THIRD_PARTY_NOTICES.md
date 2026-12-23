@@ -10,7 +10,9 @@
 
 ## Java 运行依赖
 
-本次按 Maven POM（包括继承的许可证）及构建 JAR 中的实际嵌套运行依赖核对。下表按同源组件合并；精确解析版本可运行 `mvn -f backend/pom.xml dependency:tree -Dscope=runtime` 查看。依赖原 JAR 的 LICENSE/NOTICE 保留在嵌套 JAR 中，构建没有移除这些文件。
+对于原二进制或 source JAR 未内置完整法律文本的确切构件，`deploy/licenses/java-original/catalog.json` 记录已复核的 Maven 二进制、POM、source classifier 三个 SHA-256，以及对应官方发布的原始许可证/声明。原字节同时随 App 镜像和对应源码附件提供，身份变化或材料不符时禁止发布；这不改变上述构件原有许可。Prometheus exposition-formats 1.7.0 还包含重定位的 Protobuf Java 4.35.0 源码（BSD-3-Clause），已单独保留其官方原许可证、源分类器、POM 及必要父 POM，验证源重定位对应关系，不将其统一标作 Apache-2.0。
+
+本次按 Maven POM（包括继承的许可证）及构建 JAR 中的实际嵌套运行依赖核对。下表按同源组件合并；精确解析版本可运行 `mvn -f backend/pom.xml dependency:tree -Dscope=runtime` 查看。原 JAR 中已包含的 LICENSE/NOTICE 保留在嵌套 JAR 中，构建没有移除这些文件。
 
 | 组件（本次解析版本） | 上游许可证与来源 |
 |---|---|
@@ -29,7 +31,7 @@
 | Jakarta Activation 2.1.4、Angus Activation 2.0.3 | EDL-1.0 |
 | H2 2.4.240 | [MPL-2.0 或 EPL-1.0](https://github.com/h2database/h2database/blob/version-2.4.240/LICENSE.txt)，按上游双许可选择 |
 
-这些库通过 Maven 引用，未修改其源代码。镜像保留嵌套 JAR 的原许可与 NOTICE；本项目分发 Logback 时选择 EPL-2.0、H2 选择 MPL-2.0、Jakarta Annotation/Mail 与 Angus Mail 选择 EPL-2.0，原包中按文件适用的 EDL 声明继续保留。对应版本源 JAR 随镜像版本的第三方源码附件提供。
+这些库通过 Maven 引用，未修改其源代码。镜像保留嵌套 JAR 中已有的原许可与 NOTICE，并提供上述已复核的原法律材料；本项目分发 Logback 时选择 EPL-2.0、H2 选择 MPL-2.0、Jakarta Annotation/Mail 与 Angus Mail 选择 EPL-2.0，原包中按文件适用的 EDL 声明继续保留。对应版本源 JAR 随镜像版本的第三方源码附件提供。
 
 ## Python 与前端测试依赖
 

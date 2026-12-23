@@ -19,6 +19,7 @@ import zipfile
 from candidate_metadata import release_labels
 from image_identity import archive_identity
 from java_source_materials import CENTRAL, collect_java
+from java_reviewed_legal import ReviewedJavaLegal
 
 HOLMES_REVISION = "9b3654e2c05f10637bf9bb7cee6883762ed59b8d"
 HOLMES_VERSION = "0.49.0"
@@ -184,9 +185,14 @@ def main():
     metadata["holmes"] = {"revision": HOLMES_REVISION, "version": HOLMES_VERSION}
 
     # Extract only the candidate's embedded libraries, without starting its application.
+    reviewed_runtime = root / "candidate-java-original"
+    if reviewed_runtime.exists():
+        raise ValueError("Candidate Java legal copy already exists")
     container = subprocess.check_output(["docker", "create", args.app]).decode().strip()
     try:
         subprocess.run(["docker", "cp", container + ":/app/server.jar", str(root / "candidate.jar")], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["docker", "cp", container + ":/usr/share/causelume/licenses/java-original",
+                        str(reviewed_runtime)], check=True, stdout=subprocess.DEVNULL)
     finally:
         subprocess.run(["docker", "rm", container], check=True, stdout=subprocess.DEVNULL)
     dependencies = docker(args.app, "cat", "/usr/share/causelume/licenses/java-dependencies.txt").decode()
@@ -204,8 +210,11 @@ def main():
                 target.write(original)
         downloads.append(evidence)
 
+    reviewed = ReviewedJavaLegal(Path(__file__).resolve().parents[1] / "deploy/licenses/java-original",
+                                 reviewed_runtime, fetch, retain_java_material)
     with zipfile.ZipFile(root / "candidate.jar") as outer:
-        metadata["javaPackages"] = collect_java(outer, dependencies, fetch, retain_java_material)
+        metadata["javaPackages"] = collect_java(outer, dependencies, fetch, retain_java_material, reviewed)
+    reviewed.finish()
     metadata["downloads"] = sorted({row["path"]: row for row in downloads}.values(), key=lambda row: row["path"])
     manifest = root / "manifest.json"
     manifest.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

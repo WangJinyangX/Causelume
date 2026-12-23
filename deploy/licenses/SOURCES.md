@@ -43,7 +43,13 @@ License and copyright locations inside the images:
   The collector verifies each actual embedded binary against its official Maven release,
   additionally compares the full official binary when only SHA-1 is published, and
   records SHA-256 and original checksum algorithm separately. A missing original legal
-  text requires exact upstream review; these receipts do not determine per-file licensing. For dual-licensed libraries,
+  text requires exact upstream review. The reviewed Java catalog in `java-original/` binds each supplemented artifact
+  to its actual embedded binary, official POM and source-classifier SHA-256. Original release legal text and the
+  explicitly designated license-authority copies are included in both the app image and its corresponding source
+  bundle; the collector requires their bytes to match. Unknown or changed identities still fail. The reviewed
+  Prometheus exposition-formats artifact also includes relocated Protobuf source; its exact original Protobuf
+  source, POM, parent POMs and BSD license are retained, with source relocation correspondence verified (not binary
+  equivalence). These receipts do not determine per-file licensing. For dual-licensed libraries,
   Causelume distributes Logback under EPL-2.0, H2 under MPL-2.0, and Jakarta
   Annotation/Mail and Angus Mail under EPL-2.0; per-file EDL terms remain intact.
 - Alpine: exact package name/version, license expression and source commit are
