@@ -1,6 +1,6 @@
 # 观测接入与验收
 
-生产组合使用 `compose.production.yaml` 与 `compose.observability.yaml`。应用、样例、采集器和告警组件无宿主观测端口。生产环境下 Python 位于业务/查询网络，只能经 `query-gateway` 的白名单 GET 路由读指标和日志。Loki push 与 Prometheus 管理接口留在采集网络。外部实例应在网关或供应商侧配置等价只读授权，服务端注册文件可引用专用 secret file。
+生产组合使用 `deploy/compose/production.yaml` 与 `deploy/compose/observability.yaml`。应用、样例、采集器和告警组件无宿主观测端口。生产环境下 Python 位于业务/查询网络，只能经 `query-gateway` 的白名单 GET 路由读指标和日志。Loki push 与 Prometheus 管理接口留在采集网络。外部实例应在网关或供应商侧配置等价只读授权，服务端注册文件可引用专用 secret file。
 
 ## 注册一个服务
 
@@ -33,13 +33,13 @@ volumes:
 在业务项目启动后，将 `OBSERVED_METRICS_NETWORK=orders-metrics` 与 `OBSERVED_LOG_VOLUME=orders-logs` 写入平台的 `production.env`。以仓库根为工作目录，复制示例为主机专属配置，再检查组合能否解析：
 
 ```console
-cp deployment/observability/compose.external-project.example.yaml deployment/observability/compose.site.yaml
-docker compose --env-file production.env -f compose.production.yaml -f compose.observability.yaml -f deployment/observability/compose.site.yaml config -q
+cp deploy/observability/compose.external-project.example.yaml deploy/observability/compose.site.yaml
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml -f deploy/compose/observability.yaml -f deploy/observability/compose.site.yaml config -q
 ```
 
 `scripts/release.sh` 自动加载这个固定路径的主机配置，仅给 Prometheus 加入专用采集网络，并给 Alloy 只读挂载这一个日志卷。手工管理或回滚时也要使用同一组 Compose 文件。主机配置随 deployment 目录归档。
 
-在部署的 `deployment/observability/prometheus.yml` 的 `scrape_configs` 列表加入以下 job。若目标端点要求认证，为 Prometheus 单独挂载业务项目提供的只读凭据，并在 job 的 `authorization.credentials_file` 中引用容器内路径。需要抓取失败告警时，把 `orders` 加入 `service-alerts.yml` 中 `ServiceScrapeUnavailable` 的 job 过滤器。
+在部署的 `deploy/observability/prometheus.yml` 的 `scrape_configs` 列表加入以下 job。若目标端点要求认证，为 Prometheus 单独挂载业务项目提供的只读凭据，并在 job 的 `authorization.credentials_file` 中引用容器内路径。需要抓取失败告警时，把 `orders` 加入 `service-alerts.yml` 中 `ServiceScrapeUnavailable` 的 job 过滤器。
 
 ```yaml
   - job_name: orders
@@ -49,7 +49,7 @@ docker compose --env-file production.env -f compose.production.yaml -f compose.o
         labels: {service: orders, environment: prod}
 ```
 
-在 `deployment/observability/config.alloy` 的 `path_targets` 列表加入：
+在 `deploy/observability/config.alloy` 的 `path_targets` 列表加入：
 
 ```alloy
 { "__path__" = "/var/log/observed-project/app.log", "service" = "orders", "environment" = "prod" },

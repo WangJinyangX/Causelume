@@ -2,7 +2,9 @@
 services:
   app:
     image: causelume-app
-    build: .
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
   agent:
     image: causelume-agent
     build:
@@ -17,4 +19,4 @@ services:
     image: causelume-holmes
     build:
       context: .
-      dockerfile: deployment/holmes/Dockerfile
+      dockerfile: deploy/holmes/Dockerfile

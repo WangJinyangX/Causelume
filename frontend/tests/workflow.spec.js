@@ -26,7 +26,7 @@ const overview = { workItems: { mine: blankWork, unassigned: blankWork, recovery
 const pending = { id: 5, ticketId: 7, status: "PENDING" };
 
 test("严格生产 CSP 下概览按真实队列数量显示比例", async ({ page }) => {
-  const config = readFileSync(new URL("../../deployment/caddy/Caddyfile", import.meta.url), "utf8");
+  const config = readFileSync(new URL("../../deploy/caddy/Caddyfile", import.meta.url), "utf8");
   const policy = config.match(/Content-Security-Policy "([^"]+)"/)[1];
   await page.addInitScript(() => {
     window.cspViolations = [];

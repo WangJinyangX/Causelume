@@ -10,9 +10,9 @@
 
 ### 让同名服务的告警进入各自团队
 
-仓库的[告警规则](../deployment/observability/service-alerts.yml)和[默认接收器](../deployment/observability/alertmanager.yml)面向默认团队。只在采集端增加 `team` 仍会让不同团队的同名服务在 5xx 规则中合并。下面以 `settlement` 和 `catalog` 两个团队为例，沿用原有 `primary` 接入处理默认团队告警。
+仓库的[告警规则](../deploy/observability/service-alerts.yml)和[默认接收器](../deploy/observability/alertmanager.yml)面向默认团队。只在采集端增加 `team` 仍会让不同团队的同名服务在 5xx 规则中合并。下面以 `settlement` 和 `catalog` 两个团队为例，沿用原有 `primary` 接入处理默认团队告警。
 
-**1. 保留聚合标签。** 在主机的 `deployment/observability/service-alerts.yml` 中将 `ServiceHttpErrors` 的 `expr` 替换为下式。其他面向多团队的聚合规则也要保留 `team`。平台自身的单团队指标按原有归属处理。
+**1. 保留聚合标签。** 在主机的 `deploy/observability/service-alerts.yml` 中将 `ServiceHttpErrors` 的 `expr` 替换为下式。其他面向多团队的聚合规则也要保留 `team`。平台自身的单团队指标按原有归属处理。
 
 ```promql
 sum by (team, service, environment) (increase(http_server_requests_seconds_count{status=~"5..",service!=""}[5m])) >= 3
@@ -27,7 +27,7 @@ sum by (team, service, environment) (increase(http_server_requests_seconds_count
 ]
 ```
 
-将下面的配置合并到 `deployment/observability/compose.site.yaml`，保留已有的服务、网络和挂载。文件路径相对于第一份 Compose 文件所在的项目根目录。
+将下面的配置合并到 `deploy/observability/compose.site.yaml`，保留已有的服务、网络和挂载。所有生产命令显式指定 `--project-directory .`，因此文件路径相对于运行命令的仓库根目录。
 
 ```yaml
 services:
@@ -43,7 +43,7 @@ secrets:
   catalog_token: {file: ./secrets/catalog.token}
 ```
 
-**3. 按团队路由。** 在主机的 `deployment/observability/alertmanager.yml` 中保留默认接收器和原有等待时间，将 `team` 加入分组键，并按标签选择对应接入。完整示例如下。
+**3. 按团队路由。** 在主机的 `deploy/observability/alertmanager.yml` 中保留默认接收器和原有等待时间，将 `team` 加入分组键，并按标签选择对应接入。完整示例如下。
 
 ```yaml
 route:
@@ -90,10 +90,14 @@ receivers:
 **4. 验证归属。** 用下方命令检查合并配置。按发布流程加载配置后，在隔离环境给两队各登记一个相同 `service`、`environment` 的服务。先仅让一个团队达到阈值，确认另一队没有工单。再让两队分别触发和恢复，核对工单、证据及恢复记录各自独立。
 
 ```sh
-docker compose --env-file production.env -f compose.production.yaml -f compose.observability.yaml -f deployment/observability/compose.site.yaml config --quiet
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml -f deploy/compose/observability.yaml -f deploy/observability/compose.site.yaml config --quiet
 ```
 
 新增接入要求 `labels.team` 等于所绑定的团队标识。缺失或不符时，该条告警被拒收为 403。默认接入允许省略 `team` 或填 `default`，因此应在发送前核对各团队告警的实际标签。批量拒收与排查见[告警与通知](../backend/ALERTING.md)。
+
+### 部署目录变更与版本升级
+
+从旧布局迁移时先保护生产配置和加密备份。新版本把原 `deployment/` 配置归入 `deploy/`，生产与观测 Compose 位于 `deploy/compose/`。如主机存在定制的 `deployment/observability/compose.site.yaml` 或采集配置，在新版本对应目录手工合并并核对，不覆盖旧值、数据卷或外部网络；重新检查 Compose 使用原项目名、配置路径和有效挂载。备份、恢复和心跳 systemd 服务也需使用新版本单元文件重新安装并 `daemon-reload`，之后核对执行目录及定时器状态。回退时使用旧版本对应的部署文件、单元文件与备份，不只切换镜像。
 
 ### 从 V9 升级与回退
 
@@ -105,12 +109,12 @@ docker compose --env-file production.env -f compose.production.yaml -f compose.o
 
 1. 安装维护中的 Linux、Python 3.13、Docker Engine 和 Compose v2，启用主机时间同步。工作目录设为 /opt/causelume。Python 用于配置初始化及发布脚本；运行 app/agent 镜像无需宿主 Java、Maven 或 Node。发布脚本还会从源码构建备份/恢复维护镜像，需保留完整源码及联网构建条件。
 2. 防火墙只向外开放 SSH（限制来源）及 80/443。PostgreSQL、Agent、Holmes、Prometheus、Loki、Alertmanager 与管理指标端口通过内部网络访问。
-3. 获取 `v1.4.0` Tag 或经过审核的其他版本完整源码，复制 production.env.example 为 production.env。以专用部署用户运行 `python scripts/init_production.py`。Linux 上 `secrets/` 权限为 0700，其他宿主用户无法遍历。内部凭据文件权限为 0444，Compose 按服务授权单独只读挂载，使容器中不同 UID 能读取所需文件。备份服务另有整个目录的归档权限。将该目录置于部署用户控制、未公开共享的路径下。
+3. 获取待部署镜像所对应的正式 Tag 完整源码。当前页为开发中的新版部署布局，旧版 `v1.4.0` 请使用 [该 Tag 的生产接入手册](https://github.com/WangJinyangX/Causelume/blob/v1.4.0/docs/production-setup.md) 及其根目录 Compose 文件，镜像地址按现有账号前缀调整。新版发布前不得将开发布局与旧版混用。复制 production.env.example 为 production.env。以专用部署用户运行 `python scripts/init_production.py`。Linux 上 `secrets/` 权限为 0700，其他宿主用户无法遍历。内部凭据文件权限为 0444，Compose 按服务授权单独只读挂载，使容器中不同 UID 能读取所需文件。备份服务另有整个目录的归档权限。将该目录置于部署用户控制、未公开共享的路径下。
 4. 下载 [v1.4.0 的镜像清单](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json)。原始清单保留了迁移前的地址。填写镜像变量时使用 `ghcr.io/wangjinyangx/` 前缀，保留组件名和摘要。将 `images.app.version.registryReference`、`images.agent.version.registryReference` 分别填入 `APP_IMAGE`、`AGENT_IMAGE`，将清单中的 `commit` 填入 `APP_RELEASE`。启用 Holmes 时，将 `images.holmes.version.registryReference` 填入 `HOLMES_IMAGE`。部署其他版本时使用该版本 Release 的镜像清单。
-5. 编辑外部凭据及域名，先检查 Compose 配置，再运行发布脚本。已有 `deployment/observability/compose.site.yaml` 时，检查命令也需显式合并该文件，见[多团队示例](#让同名服务的告警进入各自团队)。部署依赖的角色、数据库和内部网络由配置创建。
+5. 编辑外部凭据及域名，先检查 Compose 配置，再运行发布脚本。已有 `deploy/observability/compose.site.yaml` 时，检查命令也需显式合并该文件，见[多团队示例](#让同名服务的告警进入各自团队)。部署依赖的角色、数据库和内部网络由配置创建。
 
 ~~~sh
-docker compose --env-file production.env -f compose.production.yaml -f compose.observability.yaml config --quiet
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml -f deploy/compose/observability.yaml config --quiet
 sh scripts/release.sh
 ~~~
 
@@ -143,7 +147,7 @@ Mailpit用于本地SMTP协议和业务记录测试。配置服务商后，验证
 
 ## 真实应用与观测
 
-部署配置位于 deployment/observability。为应用增加 Prometheus/Micrometer 入口和日志采集路径，统一 service/environment 标签。Prom 抓取配置、Alloy 文件路径及标签可以用配置接入。注册数据源仅由服务端维护，服务目录只选择批准的 sourceId。不同 Compose 项目接入时使用 [专用网络和只读日志卷示例](../deployment/observability/README.md)，主机配置保存为 deployment/observability/compose.site.yaml，发布脚本会自动加载并随备份保存。
+部署配置位于 deploy/observability。为应用增加 Prometheus/Micrometer 入口和日志采集路径，统一 service/environment 标签。Prom 抓取配置、Alloy 文件路径及标签可以用配置接入。注册数据源仅由服务端维护，服务目录只选择批准的 sourceId。不同 Compose 项目接入时使用 [专用网络和只读日志卷示例](../deploy/observability/README.md)，主机配置保存为 deploy/observability/compose.site.yaml，发布脚本会自动加载并随备份保存。
 
 生产 Agent 通过查询网关访问数据源；该网络没有 Loki 写入端点直连。网关仅允许固定GET查询与健康路径，实际查询仍受标签、时段、记录数和响应上限约束。数据库及模型密钥不进入浏览器。
 
@@ -164,23 +168,23 @@ Mailpit用于本地SMTP协议和业务记录测试。配置服务商后，验证
 首次初始化专属仓库，已有仓库跳过 init：
 
 ~~~sh
-docker compose --env-file production.env -f compose.production.yaml --profile maintenance build backup
-docker compose --env-file production.env -f compose.production.yaml --profile maintenance run --rm backup init
-docker compose --env-file production.env -f compose.production.yaml --profile maintenance run --rm backup
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml --profile maintenance build backup
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml --profile maintenance run --rm backup init
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml --profile maintenance run --rm backup
 ~~~
 
 备份在共享暂存卷上使用flock互斥，重叠任务返回失败，正在生成的备份保持原状。获得锁后注册退出清理，普通成功和失败路径都清除暂存明文；强制终止遗留的暂存用于排查，恢复使用通过归档摘要和隔离恢复校验的完整恢复集。恢复使用单事务导入，并重新撤销业务账号对迁移历史的写权限。
 
-备份包含一致 pg_dump、摘要和版本记录。定时备份记录配置的 APP_RELEASE。升级前备份从当前或已停的旧 app 容器读取镜像摘要，记录为 `pre-upgrade:<旧镜像摘要>`；使用标签启动的旧容器记录实际镜像 ID。旧 app 容器已移除时标记 `pre-upgrade:unknown`。每个快照的 `/config` 包含备份当时的 production.env、两份生产 Compose 文件、heartbeat.env、secrets/、deployment/（包括主机定制的采集目标、日志标签和数据源）及 agent/holmes-observations.yaml。灾难恢复时将这些文件按原路径放回发布目录，再运行密钥初始化脚本校正权限并保留恢复值。配置内容敏感，即便是加密归档也需限制访问。工作卷使用固定暂存文件；restic历史快照不自动prune。保留/清理先预览并按所有者确认的策略执行。
+备份包含一致 pg_dump、摘要和版本记录。定时备份记录配置的 APP_RELEASE。升级前备份从当前或已停的旧 app 容器读取镜像摘要，记录为 `pre-upgrade:<旧镜像摘要>`；使用标签启动的旧容器记录实际镜像 ID。旧 app 容器已移除时标记 `pre-upgrade:unknown`。每个快照的 `/config` 包含备份当时的 production.env、两份生产 Compose 文件、heartbeat.env、secrets/、deployment/（包括主机定制的采集目标、日志标签和数据源）及 agent/holmes-observations.yaml。配置归档沿用旧的 `/config/deployment/` 与 `compose.production.yaml`、`compose.observability.yaml` 名称；新布局还在归档的 deployment/compose/ 中保存对应文件。灾难恢复时以快照所对应的发布版本为准，将配置按该版本的路径放回发布目录（新版本为 `deploy/` 与 `deploy/compose/`），再运行密钥初始化脚本校正权限并保留恢复值。配置内容敏感，即便是加密归档也需限制访问。工作卷使用固定暂存文件；restic历史快照不自动prune。保留/清理先预览并按所有者确认的策略执行。
 
-安装 deployment/systemd 中 causelume-backup.service、causelume-backup.timer，启用后每12小时触发。BACKUP_HEARTBEAT_URL 指向独立的备份检查，只有备份与仓库校验成功后才发送心跳。
+安装 deploy/systemd 中 causelume-backup.service、causelume-backup.timer，启用后每12小时触发。BACKUP_HEARTBEAT_URL 指向独立的备份检查，只有备份与仓库校验成功后才发送心跳。
 
 ## 隔离恢复和回退
 
 ~~~sh
-docker compose --env-file production.env -f compose.production.yaml --profile restore build restore-check
-docker compose --env-file production.env -f compose.production.yaml --profile restore run --rm restore-check
-docker compose --env-file production.env -f compose.production.yaml --profile restore stop restore-postgres
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml --profile restore build restore-check
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml --profile restore run --rm restore-check
+docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml --profile restore stop restore-postgres
 ~~~
 
 恢复任务只连接独立 restore 网络的临时PostgreSQL。它先校验加密仓库和归档摘要，恢复到独立库，使用迁移角色建表并验证应用角色可读取核心业务表计数。scratch数据库与恢复目录使用临时内存存储，较大备份应提前调整容量。脚本不会替换在线数据库。
@@ -191,14 +195,14 @@ docker compose --env-file production.env -f compose.production.yaml --profile re
 
 ## 机外探测
 
-初始化脚本从 deployment/systemd/heartbeat.env.example 创建 /opt/causelume/heartbeat.env，保留已有值。填真实 PUBLIC_HEALTH_URL、EXTERNAL_HEARTBEAT_URL，权限0600。DISK_CHECK_PATH 指向实际 Docker 数据目录（用 docker info --format 检查 DockerRootDir），MIN_FREE_DISK_KIB 默认为5 GiB。安装 causelume-heartbeat.service/timer，按服务商要求设置周期和宽限。探测脚本先检查主机该分区空间、公网TLS/数据库健康，再发送心跳；任何检查失败都不发送成功心跳。应用容器的磁盘指标覆盖其工作目录所在文件系统，其他宿主分区按路径单独检查。备份年龄由独立备份心跳的周期和宽限监控，需在机外服务设定不超过24小时的告警窗口。
+初始化脚本从 deploy/systemd/heartbeat.env.example 创建 /opt/causelume/heartbeat.env，保留已有值。填真实 PUBLIC_HEALTH_URL、EXTERNAL_HEARTBEAT_URL，权限0600。DISK_CHECK_PATH 指向实际 Docker 数据目录（用 docker info --format 检查 DockerRootDir），MIN_FREE_DISK_KIB 默认为5 GiB。安装 causelume-heartbeat.service/timer，按服务商要求设置周期和宽限。探测脚本先检查主机该分区空间、公网TLS/数据库健康，再发送心跳；任何检查失败都不发送成功心跳。应用容器的磁盘指标覆盖其工作目录所在文件系统，其他宿主分区按路径单独检查。备份年龄由独立备份心跳的周期和宽限监控，需在机外服务设定不超过24小时的告警窗口。
 
 在独立于平台主机的探测服务中配置通知，覆盖整机停电或网络中断。分别停止平台和备份心跳，确认告警能送达。
 
 外部资源配置完成且首次手工备份/恢复通过后，安装并启用定时任务：
 
 ~~~sh
-sudo install -m 644 deployment/systemd/causelume-*.service deployment/systemd/causelume-*.timer /etc/systemd/system/
+sudo install -m 644 deploy/systemd/causelume-*.service deploy/systemd/causelume-*.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now causelume-backup.timer causelume-restore.timer causelume-heartbeat.timer
 systemctl list-timers 'causelume-*'

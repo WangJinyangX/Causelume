@@ -8,8 +8,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE = "deployment/observability/compose.site.yaml"
-BASE = ["compose", "--env-file", "production.env", "-f", "compose.production.yaml", "-f", "compose.observability.yaml"]
+SITE = "deploy/observability/compose.site.yaml"
+BASE = ["compose", "--project-directory", ".", "--env-file", "production.env", "-f", "deploy/compose/production.yaml", "-f", "deploy/compose/observability.yaml"]
 BUILD = ["--profile", "maintenance", "--profile", "restore", "build", "backup", "restore-check"]
 BACKUP = ["--profile", "maintenance", "run", "--rm", "--no-deps", "-e", "APP_RELEASE=pre-upgrade:sha256:old", "backup"]
 UP = ["up", "-d", "--wait", "--wait-timeout", "180"]

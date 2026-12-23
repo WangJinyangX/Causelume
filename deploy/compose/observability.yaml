@@ -1,4 +1,4 @@
-# Use with compose.production.yaml. No host-published observability ports.
+# Use with deploy/compose/production.yaml. No host-published observability ports.
 x-observer: &observer
   restart: unless-stopped
   networks: [telemetry]
@@ -13,8 +13,8 @@ services:
     secrets: [MANAGEMENT_TOKEN]
     volumes:
       - prometheus-data:/prometheus
-      - ./deployment/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./deployment/observability/service-alerts.yml:/etc/prometheus/service-alerts.yml:ro
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/service-alerts.yml:/etc/prometheus/service-alerts.yml:ro
     mem_limit: 512m
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
@@ -28,7 +28,7 @@ services:
     secrets: [ALERTMANAGER_TOKEN]
     volumes:
       - alertmanager-data:/alertmanager
-      - ./deployment/observability/alertmanager.yml:/etc/alertmanager/config.yml:ro
+      - ./deploy/observability/alertmanager.yml:/etc/alertmanager/config.yml:ro
     mem_limit: 192m
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/ready"]
@@ -41,14 +41,14 @@ services:
     command: ["-config.file=/etc/loki/causelume.yml"]
     volumes:
       - loki-data:/loki
-      - ./deployment/observability/loki.yml:/etc/loki/causelume.yml:ro
+      - ./deploy/observability/loki.yml:/etc/loki/causelume.yml:ro
     mem_limit: 512m
   alloy:
     <<: *observer
     image: grafana/alloy@sha256:8ab871206bd2d8f89277f53abffee5f452a293980788d52f85fa183a87a505a4
     command: ["run", "--disable-reporting", "--server.http.listen-addr=0.0.0.0:12345", "/etc/alloy/config.alloy", "--storage.path=/var/lib/alloy/data"]
     volumes:
-      - ./deployment/observability/config.alloy:/etc/alloy/config.alloy:ro
+      - ./deploy/observability/config.alloy:/etc/alloy/config.alloy:ro
       - alloy-positions:/var/lib/alloy/data
       - logs:/var/log/causelume:ro
     mem_limit: 256m
@@ -59,7 +59,7 @@ services:
       retries: 5
   example-service:
     <<: *observer
-    build: ./deployment/observability/example
+    build: ./deploy/observability/example
     depends_on:
       initlogs: {condition: service_completed_successfully}
     volumes: [logs:/var/log/causelume]

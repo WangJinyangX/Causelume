@@ -55,7 +55,7 @@ Compose 引用的独立上游服务镜像不包含在源码附件中，也不由
 
 ## 应用镜像分发
 
-app 基于固定摘要的 Eclipse Temurin 21 JRE / Alpine 3.24，agent 基于固定摘要的 CPython 3.13 / Alpine 3.24。镜像随附本项目 LICENSE、本说明及 [对应源码说明](deployment/licenses/SOURCES.md)，位于 `/usr/share/causelume/licenses/`；保留 Temurin legal、Alpine 组件来源与许可记录、CPython LICENSE 和 Python dist-info 许可证。
+app 基于固定摘要的 Eclipse Temurin 21 JRE / Alpine 3.24，agent 基于固定摘要的 CPython 3.13 / Alpine 3.24。镜像随附本项目 LICENSE、本说明及 [对应源码说明](deploy/licenses/SOURCES.md)，位于 `/usr/share/causelume/licenses/`；保留 Temurin legal、Alpine 组件来源与许可记录、CPython LICENSE 和 Python dist-info 许可证。
 
 镜像版本对应的 Release 同时提供 `causelume-v<版本>-third-party-sources.zip`，包括三张镜像各自实际运行版本的 Alpine 精确 commit 构建配方/补丁及校验后的上游源码、Temurin 和 CPython 源码及应用依赖源包。`manifest.json` 记录镜像 ID、实际组件版本、下载来源与文件摘要；Release 的 SHA256SUMS 校验附件。原始许可、版权与构建脚本随对应源包保留。该附件由 `scripts/collect_image_sources.py` 从最终候选镜像采集；精确源版本缺失或摘要不符会阻止镜像发布，不用新版本源码替代旧二进制对应源码。
 

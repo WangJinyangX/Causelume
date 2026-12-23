@@ -6,7 +6,7 @@
 
 [快速开始](#快速开始) · [第一次体验](#第一次体验) · [完整故障流程](#完成一条故障流程) · [源码阅读入口](#源码阅读入口) · [文档导航](docs/README.md) · [Linux 部署](docs/production-setup.md)
 
-**[v1.4.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0)** 为本阶段功能定稿版，后续按使用反馈维护。[版本说明](docs/release-1.4.0.md) · [模型评测方法](docs/agent-evaluation.md) · [历史版本](https://github.com/WangJinyangX/Causelume/releases)
+**[v1.4.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0)** 是已发布稳定版。当前开发分支正在调整工程目录，下面源码开发命令适用于当前检出；稳定版部署请使用对应 Tag 的文件。[版本说明](docs/release-1.4.0.md) · [模型评测方法](docs/agent-evaluation.md) · [历史版本](https://github.com/WangJinyangX/Causelume/releases)
 
 ## 控制台实景
 
@@ -187,7 +187,7 @@ python scripts/e2e.py --env-file .env --expect-mode offline
 Linux 单机部署使用 PostgreSQL 18、Caddy HTTPS 和强制 TOTP。发布脚本会构建维护镜像，已有实例升级时会停应用并执行加密备份。请先准备恢复点和维护窗口。
 
 - [首次主机准备](docs/production-setup.md#首次主机准备)涵盖域名、凭据、镜像摘要和发布命令。版本标签与正式镜像的对应关系见 [images.json](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json)。
-- [观测接入](deployment/observability/README.md)说明如何采集项目指标和日志。多个团队共用后端时，先配置[团队标签与告警路由](docs/production-setup.md#同一组织内的多团队接入)。
+- [观测接入](deploy/observability/README.md)说明如何采集项目指标和日志。多个团队共用后端时，先配置[团队标签与告警路由](docs/production-setup.md#同一组织内的多团队接入)。
 - [生产接入手册](docs/production-setup.md)列出 SMTP、模型预算、异地备份、恢复演练和机外探测的配置。上线前按[部署检查表](docs/operations.md#部署检查)在实际环境逐项验证。
 
 ## 日常故障处理
@@ -248,13 +248,13 @@ flowchart LR
 frontend/    原生 ES 模块控制台、样例数据与浏览器测试
 backend/     Java 业务 API、权限、任务、数据库迁移与测试
 agent/       Python 取证、冻结快照、Holmes 接口与 checkout 示例
-deployment/  观测、HTTPS、数据库、备份和定时任务配置
+deploy/      场景 Compose、观测、HTTPS、数据库、备份和定时任务配置
 scripts/     配置初始化、流程验收、迁移验证与发布脚本
 docs/        接入手册、接口说明、业务规则与验证记录
 .github/     CI 检查与镜像发布工作流
 ~~~
 
-追踪刚才的工单操作，可从 [控制台交互](frontend/public/app.js) 查看[工单与调查页面](frontend/public/incident-views.js)和 [API 请求封装](frontend/public/api.js)，再看 [工单接口与事务](backend/src/main/java/io/causelume/Tickets.java)。调查链路依次经过 [任务创建](backend/src/main/java/io/causelume/Investigations.java)、[后台执行](backend/src/main/java/io/causelume/InvestigationWorker.java) 和 [采集与模型分析](agent/investigator.py)。
+追踪刚才的工单操作，可从 [控制台交互](frontend/public/app.js) 查看[工单与调查页面](frontend/public/incident-views.js)和 [API 请求封装](frontend/public/api.js)，再看 [工单接口与事务](backend/src/main/java/io/causelume/Tickets.java)。调查链路依次经过 [任务创建](backend/src/main/java/io/causelume/Investigations.java)、[后台执行](backend/src/main/java/io/causelume/InvestigationWorker.java) 和 [调查编排](agent/investigator.py)，其中 [演示证据与离线判断](agent/checkout_evidence.py) 及 [注册数据源采集](agent/observability.py) 保持各自职责。
 
 接口字段见 [API 契约](backend/API.md)，证据与模型工具见 [调查服务](agent/README.md)，其他操作按 [文档导航](docs/README.md) 查阅。
 
@@ -265,7 +265,7 @@ docs/        接入手册、接口说明、业务规则与验证记录
 修改源码后，使用显式构建覆盖文件启动开发镜像（先完成 `.env` 初始化）：
 
 ~~~sh
-docker compose -f compose.yaml -f compose.build.yaml up -d --build --wait --wait-timeout 180 app agent checkout
+docker compose -f compose.yaml -f deploy/compose/build.yaml up -d --build --wait --wait-timeout 180 app agent checkout
 ~~~
 
 这会从当前源码构建本地 `causelume-app`、`causelume-agent` 和 `causelume-checkout` 镜像；构建需联网下载 Maven/PyPI 依赖。后续开发操作沿用这两个 `-f` 参数，有本机覆盖文件时再显式追加 `-f compose.override.yaml`。省略构建覆盖文件会恢复使用发布镜像。

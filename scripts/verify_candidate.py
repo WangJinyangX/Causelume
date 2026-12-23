@@ -21,7 +21,7 @@ from verify_teams import exercise as exercise_teams
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OBS = ROOT / "deployment/observability"
+OBS = ROOT / "deploy/observability"
 AM = "prom/alertmanager@sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a"
 MAIL = "axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231"
 RUNTIME = "eclipse-temurin:21-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70"
@@ -219,7 +219,7 @@ def manifest(root, jar, runtime, agent_runtime, backup_image, keys, app_image=No
                       "POSTGRES_PASSWORD_FILE": "/run/secrets/POSTGRES_PASSWORD"}
     db_health = {"test": ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "causelume_owner", "-d", "causelume"],
                  "interval":"2s", "timeout":"3s", "retries":30}
-    roles = bind(ROOT / "deployment/postgres/10-roles.sh", "/docker-entrypoint-initdb.d/10-roles.sh")
+    roles = bind(ROOT / "deploy/postgres/10-roles.sh", "/docker-entrypoint-initdb.d/10-roles.sh")
     backup = node(profiles=["recovery"], secrets=["APP_DB_PASSWORD", "APP_MIGRATOR_PASSWORD", "RESTIC_PASSWORD"],
                   environment={"RESTIC_REPOSITORY": "/repository", "APP_RELEASE": "candidate"},
                   volumes=["repository:/repository", "backup-work:/work", "restored:/restore",
@@ -227,7 +227,7 @@ def manifest(root, jar, runtime, agent_runtime, backup_image, keys, app_image=No
     if backup_image:
         backup["image"] = backup_image
     else:
-        backup["build"] = {"context": str(ROOT / "deployment/backup")}
+        backup["build"] = {"context": str(ROOT / "deploy/backup")}
     app_runtime = app_image or runtime
     app_jar = "/app/server.jar" if app_image else "/candidate.jar"
     app_mount = [] if app_image else [bind(jar, app_jar)]
@@ -236,7 +236,7 @@ def manifest(root, jar, runtime, agent_runtime, backup_image, keys, app_image=No
         "restore-postgres": node(image=POSTGRES_IMAGE, tmpfs=["/var/lib/postgresql"], profiles=["recovery"],
                                  secrets=dbkeys, volumes=[roles], environment=db_environment, healthcheck=db_health),
         "query-gateway": node(image=CADDY, ports=["127.0.0.1::9090"],
-                              volumes=[bind(ROOT / "deployment/caddy/query.Caddyfile", "/etc/caddy/Caddyfile")]),
+                              volumes=[bind(ROOT / "deploy/caddy/query.Caddyfile", "/etc/caddy/Caddyfile")]),
         "alloy": {"volumes": [bind(alloy, "/etc/alloy/config.alloy")]},
         "postgres": node(image=POSTGRES_IMAGE, tmpfs=["/var/lib/postgresql"], secrets=dbkeys,
                          environment=db_environment,
@@ -272,7 +272,7 @@ def main():
     parser.add_argument("--agent-image", help="run the investigator from a locally available OCI candidate or published reference")
     parser.add_argument("--browser", action="store_true", help="include the real console using the installed Playwright browser")
     parser.add_argument("--v9-recovery", action="store_true", help="restore an encrypted v1.1.1 PostgreSQL backup and read it using the v1.1.1 image")
-    parser.add_argument("--backup-image", help="prebuilt image from deployment/backup; defaults to building the source")
+    parser.add_argument("--backup-image", help="prebuilt image from deploy/backup; defaults to building the source")
     args = parser.parse_args()
     if args.v9_recovery:
         args.app_image, args.agent_image = V9_APP, V9_AGENT

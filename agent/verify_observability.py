@@ -13,7 +13,7 @@ from uuid import uuid4
 from investigator import create_app
 
 HERE = Path(__file__).resolve().parent
-STACK = HERE.parent / "deployment" / "observability"
+STACK = HERE.parent / "deploy" / "observability"
 
 
 def verify():

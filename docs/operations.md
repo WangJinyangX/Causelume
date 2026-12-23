@@ -1,8 +1,8 @@
 # 单机运维手册
 
-本地 H2/checkout 演示使用 compose.yaml；Linux 单机部署使用 compose.production.yaml、compose.observability.yaml 和 PostgreSQL。配置操作见 [接入手册](production-setup.md)，本版验收结果见[发布说明](release-1.4.0.md#验收范围与限制)。
+本地 H2/checkout 演示使用 compose.yaml；Linux 单机部署使用 deploy/compose/production.yaml、deploy/compose/observability.yaml 和 PostgreSQL。配置操作见 [接入手册](production-setup.md)，本版验收结果见[发布说明](release-1.4.0.md#验收范围与限制)。
 
-根目录 `compose.yaml` 默认拉取固定版本标签的公开 app、agent 镜像，checkout 复用 agent 镜像，可选的 Holmes 由独立补丁镜像提供。生产或升级可通过 `APP_IMAGE`、`AGENT_IMAGE` 和 `HOLMES_IMAGE` 固定目标 Release 的 `images.json` 中的不可变摘要。初始化、拉取与启动命令见 [快速开始](../README.md#快速开始)。需要验证源码改动时，显式合并 `compose.build.yaml`，见 [源码开发与测试](../README.md#源码开发与测试)。
+根目录 `compose.yaml` 默认拉取固定版本标签的公开 app、agent 镜像，checkout 复用 agent 镜像，可选的 Holmes 由独立补丁镜像提供。生产或升级可通过 `APP_IMAGE`、`AGENT_IMAGE` 和 `HOLMES_IMAGE` 固定目标 Release 的 `images.json` 中的不可变摘要。初始化、拉取与启动命令见 [快速开始](../README.md#快速开始)。需要验证源码改动时，显式合并 `deploy/compose/build.yaml`，见 [源码开发与测试](../README.md#源码开发与测试)。
 
 ## 适用场景
 

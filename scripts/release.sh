@@ -2,10 +2,10 @@
 set -eu
 cd /opt/causelume
 compose() {
-  if [ -f deployment/observability/compose.site.yaml ]; then
-    set -- -f deployment/observability/compose.site.yaml "$@"
+  if [ -f deploy/observability/compose.site.yaml ]; then
+    set -- -f deploy/observability/compose.site.yaml "$@"
   fi
-  docker compose --env-file production.env -f compose.production.yaml -f compose.observability.yaml "$@"
+  docker compose --project-directory . --env-file production.env -f deploy/compose/production.yaml -f deploy/compose/observability.yaml "$@"
 }
 test -s production.env
 test -f heartbeat.env || { printf '%s\n' 'Initialize heartbeat.env with scripts/init_production.py before release' >&2; exit 1; }

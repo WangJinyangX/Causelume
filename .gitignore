@@ -16,5 +16,7 @@ production.env
 *.jsonl
 
 heartbeat.env
+/deploy/observability/compose.site.yaml
+# Protect legacy private host configuration during layout migration.
 /deployment/observability/compose.site.yaml
 /compose.override.yaml
