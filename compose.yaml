@@ -1,7 +1,7 @@
 name: causelume
 services:
   app:
-    image: ${APP_IMAGE:-ghcr.io/wangjinyangx/causelume-app:v1.4.0}
+    image: ${APP_IMAGE:-ghcr.io/wangjinyangx/causelume-app:v1.5.0}
     environment:
       APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?run scripts/init_env.py}
       APP_OPERATOR_PASSWORD: ${APP_OPERATOR_PASSWORD:?run scripts/init_env.py}
@@ -31,7 +31,7 @@ services:
       start_period: 30s
 
   agent:
-    image: ${AGENT_IMAGE:-ghcr.io/wangjinyangx/causelume-agent:v1.4.0}
+    image: ${AGENT_IMAGE:-ghcr.io/wangjinyangx/causelume-agent:v1.5.0}
     environment:
       BIND_HOST: 0.0.0.0
       AGENT_MODE: ${AGENT_MODE:-offline}
@@ -52,7 +52,7 @@ services:
       retries: 5
 
   checkout:
-    image: ${AGENT_IMAGE:-ghcr.io/wangjinyangx/causelume-agent:v1.4.0}
+    image: ${AGENT_IMAGE:-ghcr.io/wangjinyangx/causelume-agent:v1.5.0}
     command: ["python", "checkout.py"]
     environment:
       BIND_HOST: 0.0.0.0
@@ -69,7 +69,7 @@ services:
 
   holmes:
     profiles: [holmes]
-    image: ${HOLMES_IMAGE:-ghcr.io/wangjinyangx/causelume-holmes:v1.4.0}
+    image: ${HOLMES_IMAGE:-ghcr.io/wangjinyangx/causelume-holmes:v1.5.0}
     entrypoint: ["python", "-u", "server.py"]
     environment:
       LITELLM_ROUTE_ALL_CHAT_OPENAI_TO_RESPONSES: 'true'

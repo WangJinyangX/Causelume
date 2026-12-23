@@ -1,4 +1,6 @@
 import json
+import re
+from collections import Counter
 from pathlib import Path
 import tempfile
 import unittest
@@ -28,6 +30,15 @@ class ProjectVersionTest(unittest.TestCase):
     def test_checked_out_metadata_matches(self):
         version = project_version(ROOT)
         self.assertEqual(candidate_jar(ROOT), ROOT / "backend/target" / f"causelume-{version}.jar")
+
+    def test_current_compose_default_tags_match_project_version(self):
+        version = project_version(ROOT)
+        pattern = re.compile(r"\$\{(APP_IMAGE|AGENT_IMAGE|HOLMES_IMAGE):-ghcr\.io/wangjinyangx/causelume-(app|agent|holmes):v([^}]+)\}")
+        default = pattern.findall((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+        prod = pattern.findall((ROOT / "deploy/compose/production.yaml").read_text(encoding="utf-8"))
+        self.assertEqual(Counter(default), Counter({("APP_IMAGE", "app", version): 1,
+                         ("AGENT_IMAGE", "agent", version): 2, ("HOLMES_IMAGE", "holmes", version): 1}))
+        self.assertEqual(prod, [("HOLMES_IMAGE", "holmes", version)])
 
     def test_new_version_uses_project_not_parent_or_stale_jar(self):
         with tempfile.TemporaryDirectory() as directory:

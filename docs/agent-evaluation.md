@@ -32,7 +32,7 @@ python agent/evaluate.py report --output .local/evaluation
 
 真实模型评测使用启用了鉴权的隔离 Holmes，加载[冻结工具](../agent/holmes-observations.yaml)和[模型清单](../agent/holmes-models.yaml)，通过官方 Responses API。将隔离服务绑定到回环地址，设置环境变量 `HOLMES_API_KEY`。运行器默认连接 `http://127.0.0.1:5050`，可用 `--holmes-url` 改为隔离实例的地址。
 
-以下示例从仓库根目录启动隔离 Holmes，凭据通过已有的 `HOLMES_API_KEY` 和 `OPENAI_API_KEY` 环境变量传入。使用需要代理的环境时，将容器可达的代理设置为 `HTTPS_PROXY`。
+以下示例从仓库根目录启动隔离 Holmes，使用正式 v1.5.0 镜像（发布前请改用当前已核验的候选引用），凭据通过已有的 `HOLMES_API_KEY` 和 `OPENAI_API_KEY` 环境变量传入。使用需要代理的环境时，将容器可达的代理设置为 `HTTPS_PROXY`。
 
 ```sh
 docker run --rm --name causelume-evaluation -p 127.0.0.1:5050:5050 \
@@ -44,7 +44,7 @@ docker run --rm --name causelume-evaluation -p 127.0.0.1:5050:5050 \
   -e LLM_REQUEST_TIMEOUT=60 -e LLM_RATE_LIMIT_MAX_WAIT_SECONDS=0 \
   -v "$PWD/agent/holmes-observations.yaml:/etc/causelume/config.yaml:ro" \
   -v "$PWD/agent/holmes-models.yaml:/etc/causelume/models.yaml:ro" \
-  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.4.0 -u server.py
+  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.5.0 -u server.py
 ```
 
 在另一终端执行评测，结束后按 `Ctrl+C` 停止隔离 Holmes。
