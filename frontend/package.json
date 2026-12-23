@@ -5,7 +5,8 @@
     "test": "tests"
   },
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "test:unit": "node --test tests/view-loader.node.mjs"
   },
   "type": "module",
   "devDependencies": {

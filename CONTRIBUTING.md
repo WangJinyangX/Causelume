@@ -18,7 +18,7 @@ README 的快速开始运行已发布镜像。验证本地源码修改时，使�
 
 | 改动 | 检查 |
 |---|---|
-| 前端交互 | 在 `frontend` 执行 `npm test`，覆盖对应浏览器流程 |
+| 前端交互 | 在 `frontend` 执行 `npm run test:unit` 与 `npm test`，覆盖路由数据和对应浏览器流程 |
 | Java 业务 | `mvn -f backend/pom.xml verify` |
 | Python 调查服务 | `python -m unittest discover -s agent -p "test*.py"` |
 | 跨模块、迁移或部署 | 运行 README 中对应的集成与验收脚本 |
