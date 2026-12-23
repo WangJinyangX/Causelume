@@ -6,7 +6,7 @@
   },
   "scripts": {
     "test": "playwright test",
-    "test:unit": "node --test tests/view-loader.node.mjs"
+    "test:unit": "node --test tests/view-loader.node.mjs tests/account-action.node.mjs"
   },
   "type": "module",
   "devDependencies": {
