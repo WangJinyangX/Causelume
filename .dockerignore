@@ -12,6 +12,8 @@
 !deploy/
 !deploy/licenses/
 !deploy/licenses/SOURCES.md
+!deploy/licenses/java-original/
+!deploy/licenses/java-original/**
 !agent/
 !agent/requirements.txt
 !agent/common.py

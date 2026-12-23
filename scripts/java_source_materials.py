@@ -129,7 +129,7 @@ def verify_pom(raw, fields):
         raise ValueError("Official Maven POM coordinate differs or requires exact review")
 
 
-def collect_java(outer, dependencies, fetch, retain):
+def collect_java(outer, dependencies, fetch, retain, reviewed=None):
     resolved = coordinates(dependencies)
     inventory = []
     seen = set()
@@ -172,6 +172,10 @@ def collect_java(outer, dependencies, fetch, retain):
                                 "kind": "original-java-legal-text"}
                     retain(path, original, evidence)
                     row["legalMaterials"].append(evidence)
+        if reviewed is not None:
+            reviewed.apply(row, source_raw)
+        elif group == "io.prometheus" and artifact == "prometheus-metrics-exposition-formats":
+            raise ValueError("Shaded Prometheus source requires exact reviewed upstream materials")
         if not row["legalMaterials"]:
             missing.append(f"{group}:{artifact}:{version}")
         inventory.append(row)

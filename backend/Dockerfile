@@ -16,6 +16,7 @@ WORKDIR /app
 RUN mkdir /app/data && chown 999:999 /app/data
 COPY --from=build /src/server.jar /app/server.jar
 COPY LICENSE THIRD_PARTY_NOTICES.md deploy/licenses/SOURCES.md /usr/share/causelume/licenses/
+COPY deploy/licenses/java-original/ /usr/share/causelume/licenses/java-original/
 COPY --from=build /src/runtime-dependencies.txt /usr/share/causelume/licenses/java-dependencies.txt
 RUN cp /lib/apk/db/installed /usr/share/causelume/licenses/alpine-packages.txt
 LABEL org.opencontainers.image.source="https://github.com/WangJinyangX/Causelume"

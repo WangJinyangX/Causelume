@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "documents": {
+    "logback/LICENSE.txt": {
+      "bytes": 471,
+      "sha256": "f1eedf4f2cb9e901d6ae549a06d0c20dcde0136d37e38b50adaf51d4673f66d2",
+      "url": "https://raw.githubusercontent.com/qos-ch/logback/d04984a41fce42977466f45a2f076f0ee5cc4207/LICENSE.txt",
+      "commit": "d04984a41fce42977466f45a2f076f0ee5cc4207",
+      "originalPath": "LICENSE.txt",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "55db596024ff8936b274fd0e12197dd116af0472"
+    },
+    "logback/logback-classic/LICENSE.txt": {
+      "bytes": 471,
+      "sha256": "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209",
+      "url": "https://raw.githubusercontent.com/qos-ch/logback/d04984a41fce42977466f45a2f076f0ee5cc4207/logback-classic/LICENSE.txt",
+      "commit": "d04984a41fce42977466f45a2f076f0ee5cc4207",
+      "originalPath": "logback-classic/LICENSE.txt",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "b87c4d056e26378e6d237c251bd86da8b00a708b"
+    },
+    "logback/EPL-2.0-authority.html": {
+      "bytes": 17300,
+      "sha256": "928c4a6af7e9cf82589e560f98ffbb6ade7385b59fec8cb4ef36a6bb91cf7018",
+      "url": "https://www.eclipse.org/legal/epl-v20.html",
+      "resolvedUrl": "https://www.eclipse.org/legal/epl/epl-v20.html",
+      "sourceKind": "designated-license-authority-copy",
+      "originalPath": "EPL-2.0-authority.html"
+    },
+    "logback/LGPL-2.1-authority.html": {
+      "bytes": 40819,
+      "sha256": "1a3d0a80e2a824620ff6c4e4b3929fe881d7c350a2a5c27b9a7920367849973b",
+      "url": "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html",
+      "resolvedUrl": "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html",
+      "sourceKind": "designated-license-authority-copy",
+      "originalPath": "LGPL-2.1-authority.html"
+    },
+    "logback/logback-core/LICENSE.txt": {
+      "bytes": 471,
+      "sha256": "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209",
+      "url": "https://raw.githubusercontent.com/qos-ch/logback/d04984a41fce42977466f45a2f076f0ee5cc4207/logback-core/LICENSE.txt",
+      "commit": "d04984a41fce42977466f45a2f076f0ee5cc4207",
+      "originalPath": "logback-core/LICENSE.txt",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "b87c4d056e26378e6d237c251bd86da8b00a708b"
+    },
+    "SnakeYAML/LICENSE.txt": {
+      "bytes": 10173,
+      "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+      "url": "https://api.bitbucket.org/2.0/repositories/snakeyaml/snakeyaml/src/9f02cc56e5afb989ca5baac1e0052c3f006cdbec/LICENSE.txt",
+      "commit": "9f02cc56e5afb989ca5baac1e0052c3f006cdbec",
+      "originalPath": "LICENSE.txt",
+      "sourceKind": "upstream-release-original"
+    },
+    "HikariCP/LICENSE": {
+      "bytes": 10273,
+      "sha256": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68",
+      "url": "https://raw.githubusercontent.com/brettwooldridge/HikariCP/80c46aee46a000af61d700a2bd144c9a3ff777af/LICENSE",
+      "commit": "80c46aee46a000af61d700a2bd144c9a3ff777af",
+      "originalPath": "LICENSE",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "37ec93a14fdcd0d6e525d97c0cfa6b314eaa98d8"
+    },
+    "Flyway/LICENSE.md": {
+      "bytes": 10533,
+      "sha256": "ae106d1b123c196a0c05465637292c69ae42f49725ce46b93abba84572ab14f0",
+      "url": "https://raw.githubusercontent.com/flyway/flyway/d44cc17b6b4f7c02d00835b5ef08e378c1825fef/LICENSE.md",
+      "commit": "d44cc17b6b4f7c02d00835b5ef08e378c1825fef",
+      "originalPath": "LICENSE.md",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "88893d561f89b8573b571afbfc151b2e861c70f2"
+    },
+    "Flyway/LICENSE.txt": {
+      "bytes": 575,
+      "sha256": "6707b7b3ba3220ab64a81a5ab869ffecc3a6a023e9488ea08b897471b069c078",
+      "url": "https://raw.githubusercontent.com/flyway/flyway/d44cc17b6b4f7c02d00835b5ef08e378c1825fef/LICENSE.txt",
+      "commit": "d44cc17b6b4f7c02d00835b5ef08e378c1825fef",
+      "originalPath": "LICENSE.txt",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "7e8888bd226ddcef08a0aaef5bc195dfe132ff94"
+    },
+    "java-otp/LICENSE": {
+      "bytes": 1056,
+      "sha256": "9c1e0fe6a97c3d36f07ea132973ff8bb8361f2a2d6988cbc5c0e5ddb4832160d",
+      "url": "https://raw.githubusercontent.com/jchambers/java-otp/e5e4553783d767daf59df1fea33719181be5bf4b/LICENSE",
+      "commit": "e5e4553783d767daf59df1fea33719181be5bf4b",
+      "originalPath": "LICENSE",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "0ee445f3cc0e8f015c16adc5d11350cb0e19c01f"
+    },
+    "jspecify/LICENSE": {
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "url": "https://raw.githubusercontent.com/jspecify/jspecify/ce9bec0b8895f424d999d31e3a1bd33694ee4c0c/LICENSE",
+      "commit": "ce9bec0b8895f424d999d31e3a1bd33694ee4c0c",
+      "originalPath": "LICENSE",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+    },
+    "Prometheus/LICENSE": {
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "url": "https://raw.githubusercontent.com/prometheus/client_java/574fb73e4d7eec6bbfd483378600579b966631a6/LICENSE",
+      "commit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "originalPath": "LICENSE",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64"
+    },
+    "Prometheus/NOTICE": {
+      "bytes": 397,
+      "sha256": "3ac53f224952affb6160f29912f6be7472219dd2089f7e2474072ed4f39c230c",
+      "url": "https://raw.githubusercontent.com/prometheus/client_java/574fb73e4d7eec6bbfd483378600579b966631a6/NOTICE",
+      "commit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "originalPath": "NOTICE",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "c920ec3fe3467599010d429ceb35fbe44ba28a20"
+    },
+    "Protobuf/LICENSE": {
+      "bytes": 1732,
+      "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+      "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/e59364c38e10de3686a3305ff11fbfc59a10dbd8/LICENSE",
+      "commit": "e59364c38e10de3686a3305ff11fbfc59a10dbd8",
+      "originalPath": "LICENSE",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "19b305b00060a774a9180fb916c14b49edb2008f"
+    },
+    "H2/LICENSE.txt": {
+      "bytes": 27754,
+      "sha256": "827b84bb8f84dbd60d1a8955cefab142d65cc17d267e32996db400138a1e0fcf",
+      "url": "https://raw.githubusercontent.com/h2database/h2database/c8eb81be7a30786b7534377a7e475bdaa08aeeb8/LICENSE.txt",
+      "commit": "c8eb81be7a30786b7534377a7e475bdaa08aeeb8",
+      "originalPath": "LICENSE.txt",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "eed8e4b1a1ed197b0488480accec2d1d38a3a86e"
+    },
+    "H2/h2/src/docsrc/html/license.html": {
+      "bytes": 31359,
+      "sha256": "39222fcb06e9d3ebfa4e95c1e8785cd7b6d09f04635151dd8e30815fda7653b1",
+      "url": "https://raw.githubusercontent.com/h2database/h2database/c8eb81be7a30786b7534377a7e475bdaa08aeeb8/h2/src/docsrc/html/license.html",
+      "commit": "c8eb81be7a30786b7534377a7e475bdaa08aeeb8",
+      "originalPath": "h2/src/docsrc/html/license.html",
+      "sourceKind": "upstream-release-original",
+      "gitBlobSha1": "460a36bd35f2f62e0590c0213d42ce54b50fec6c"
+    }
+  },
+  "artifacts": {
+    "ch.qos.logback:logback-classic:1.5.38": {
+      "sha256": {
+        "binary": "afb439c61fa287c9e1925523b13baab03617e724406a389d48b61c2c3e46b700",
+        "pom": "63313f843b669c60255e66f2c52a9c1d3af3787009d9f389159e35a691b63857",
+        "source": "7f0a30657cb7b63379686419924e73851fa7e5159e0c3d7c653646030a142643"
+      },
+      "documents": [
+        "logback/LICENSE.txt",
+        "logback/logback-classic/LICENSE.txt",
+        "logback/EPL-2.0-authority.html",
+        "logback/LGPL-2.1-authority.html"
+      ],
+      "declaredLicense": "EPL-2.0 OR LGPL-2.1-only",
+      "releaseCommit": "d04984a41fce42977466f45a2f076f0ee5cc4207",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 0,
+        "lineEndingNormalizedMatches": 170,
+        "exactReleaseSourceAnchors": 0
+      },
+      "distributionChoice": "EPL-2.0"
+    },
+    "ch.qos.logback:logback-core:1.5.38": {
+      "sha256": {
+        "binary": "a855a0fc97b1d06f4efb1c3bba5ebd0eb508d8b58e68e89e4bbc23a85135c883",
+        "pom": "dba1707f025202fe344052163c3419a0f03d056777ac5c346175e5523c937d60",
+        "source": "682355ce7b96b8c6350ae20df86fe13ea262ef6b5d863833f26da1f700d6800a"
+      },
+      "documents": [
+        "logback/LICENSE.txt",
+        "logback/logback-core/LICENSE.txt",
+        "logback/EPL-2.0-authority.html",
+        "logback/LGPL-2.1-authority.html"
+      ],
+      "declaredLicense": "EPL-2.0 OR LGPL-2.1-only",
+      "releaseCommit": "d04984a41fce42977466f45a2f076f0ee5cc4207",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 0,
+        "lineEndingNormalizedMatches": 430,
+        "exactReleaseSourceAnchors": 0
+      },
+      "distributionChoice": "EPL-2.0"
+    },
+    "org.yaml:snakeyaml:2.6": {
+      "sha256": {
+        "binary": "c8f7a98e7394adda02f6317249710e4d1b4c7a25aa8c7eace0c2eea52eb8bf85",
+        "pom": "2773b0e948964d21e37b0e1dcf39025e627b873e0ce6aa2a47e23c374303e0c4",
+        "source": "cd719ff3e52eec48ef7c541ba4f178c2eff0f6719fd0abe4f4e44bde41138ca2"
+      },
+      "documents": [
+        "SnakeYAML/LICENSE.txt"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "9f02cc56e5afb989ca5baac1e0052c3f006cdbec",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 0,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 2
+      }
+    },
+    "com.zaxxer:HikariCP:7.0.2": {
+      "sha256": {
+        "binary": "f1e612fa27345be3107a85431e8a8aeb205c15364ab2f2d411e40a9d7bb08095",
+        "pom": "662a87f80487be89bd77296213e91108ff9f01ed0d9a90f9a4e21263cc49e73e",
+        "source": "9dfb6005ee47bde701c05481b76a56b6eb0abcabc1c46a602eec4ca7b100c99c"
+      },
+      "documents": [
+        "HikariCP/LICENSE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "80c46aee46a000af61d700a2bd144c9a3ff777af",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 49,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "org.flywaydb:flyway-database-postgresql:13.12.0": {
+      "sha256": {
+        "binary": "ccacc5f2a4b7dc7c09cdc4d64b6f36ed434f06384490c2a33a20ad155def815a",
+        "pom": "11649ade62c44d365fc87164ee52fc1aa4af84981c84999e24c37136ececd43f",
+        "source": "237a9e5f57252a62524d7bd00b2f6c5f1ef7df0a2132c2a9ae4ec45e0096de5f"
+      },
+      "documents": [
+        "Flyway/LICENSE.md",
+        "Flyway/LICENSE.txt"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "d44cc17b6b4f7c02d00835b5ef08e378c1825fef",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 14,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      },
+      "editionEvidence": {
+        "allJavaMembers": 14,
+        "apache2Headers": 14,
+        "sourceTreeMatches": 14,
+        "verifiedParentPOM": "org.flywaydb:flyway-parent:13.12.0",
+        "notAnInferenceAboutCommercialEdition": true
+      }
+    },
+    "org.flywaydb:flyway-database-cockroachdb:13.12.0": {
+      "sha256": {
+        "binary": "d6a568084f1d58e2a7780d29f08629e7b717e0a1b643d31379f25242ea1c0a18",
+        "pom": "005c0fa38288ad9d1a07ffd9ea29caa3d7acd368f6e1faef051158948cf28403",
+        "source": "7190b4dec93ede3b2cf6ca18ca22c25a26727be63a87432387a809256ff55dfb"
+      },
+      "documents": [
+        "Flyway/LICENSE.md",
+        "Flyway/LICENSE.txt"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "d44cc17b6b4f7c02d00835b5ef08e378c1825fef",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 11,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      },
+      "editionEvidence": {
+        "allJavaMembers": 11,
+        "apache2Headers": 11,
+        "sourceTreeMatches": 11,
+        "verifiedParentPOM": "org.flywaydb:flyway-parent:13.12.0",
+        "notAnInferenceAboutCommercialEdition": true
+      }
+    },
+    "com.eatthepath:java-otp:1.0.0": {
+      "sha256": {
+        "binary": "2615cffc96b831d05acc8af5102e670769304de489f8578640ef5631e4134e0a",
+        "pom": "4419c648d2a2bb5cb240c4028078276d7ea5360a31dfeaecfaa6f4e67a65bb40",
+        "source": "8c15d32ec22b050350fcd2829a3136b8d81cb0e7876ef6acff178b22c4fc49ea"
+      },
+      "documents": [
+        "java-otp/LICENSE"
+      ],
+      "declaredLicense": "MIT",
+      "releaseCommit": "e5e4553783d767daf59df1fea33719181be5bf4b",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 3,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "org.jspecify:jspecify:1.0.1": {
+      "sha256": {
+        "binary": "070d75f261fe4c5b8202508366715f7f2d4660f88c8ef7e6d3575e48c9683b66",
+        "pom": "55b38bf1a7b1d8ea518cf2f4f3ae9aaa236e61bbf0b6bd31ffb49753a059dd5e",
+        "source": "230c491aac6d2a2b7e66b68d4331b1d2626f1bf3a372c33bbe2b077297e46c45"
+      },
+      "documents": [
+        "jspecify/LICENSE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "ce9bec0b8895f424d999d31e3a1bd33694ee4c0c",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 5,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "io.prometheus:prometheus-metrics-core:1.7.0": {
+      "sha256": {
+        "binary": "f9e5f1c8a20073347c88941d43e8c64ae6810afe0a61cbfe9c2f4efffe72808b",
+        "pom": "6925109b5a9acc9b69f4991d965f2e1d9159f3ccc7f44f602af3d97fdf61c9c6",
+        "source": "95ccaddf7260b06d3f20675af697fcb962473e85fe41d5ffa856343810ecc9ba"
+      },
+      "documents": [
+        "Prometheus/LICENSE",
+        "Prometheus/NOTICE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 26,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "io.prometheus:prometheus-metrics-model:1.7.0": {
+      "sha256": {
+        "binary": "e6d94538f8735c4161c36a660298f3a0fa8e4b281ceaf209723aaf9e212d292d",
+        "pom": "fe878e38b5dbafe3de9595343d176de08721a738069fc275265d39589d0b74bf",
+        "source": "bc812f56ebc56fde5879f861272ebcade737f62f2bf8b40dbd11f38abc84a3bb"
+      },
+      "documents": [
+        "Prometheus/LICENSE",
+        "Prometheus/NOTICE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 34,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "io.prometheus:prometheus-metrics-config:1.7.0": {
+      "sha256": {
+        "binary": "bc9455f938df76ec4add13fe31903a5bb583c605679a16a779d6a6c2b21218f2",
+        "pom": "763c092da7b1e3292018a319b416d2e2baa8103813fac9bf399f02f424f58f83",
+        "source": "704433d01ff04fbdd9660a33418b50f489d75f53976afd0de068c0f2ad3cc1f0"
+      },
+      "documents": [
+        "Prometheus/LICENSE",
+        "Prometheus/NOTICE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 14,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "io.prometheus:prometheus-metrics-tracer-common:1.7.0": {
+      "sha256": {
+        "binary": "b7e8699032f0f1501556eeafd20fcfdd89b355f5d22b6d8361d723d467d88ed4",
+        "pom": "c8b510afc5a8aedc3fcdb83b73c7488955d90dd7c06af5566cc9af0748b50a86",
+        "source": "0a07b7a430407a6ce180712999f7a64ac6998b8129517babf78f2e06776eedd6"
+      },
+      "documents": [
+        "Prometheus/LICENSE",
+        "Prometheus/NOTICE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 1,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "io.prometheus:prometheus-metrics-exposition-formats:1.7.0": {
+      "sha256": {
+        "binary": "7352ca8b50e861eca3567ceb332e9590a06742a9d177cff54e52c8cff4c4fb90",
+        "pom": "37db2e7cf722366c4899c385e7cfd70db047187a6f4e5f28a792e9af4aa23a35",
+        "source": "24488f92ad5ba712b0c135192898ab6376d5431620ce0a04808e2bffe5ad9a45"
+      },
+      "documents": [
+        "Prometheus/LICENSE",
+        "Prometheus/NOTICE",
+        "Protobuf/LICENSE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 1,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      },
+      "shaded": {
+        "coordinate": "com.google.protobuf:protobuf-java:4.35.0",
+        "sourceSha256": "63798a62a5f62575c814b92b1b951252bfd379ebe8207610db41622e03b007dc",
+        "pomSha256": "252d59c1ad0ed9091286bf2a1c71c8bcf5d3b465113d270783a5274fb1186231",
+        "releaseCommit": "e59364c38e10de3686a3305ff11fbfc59a10dbd8",
+        "relocatedPrefix": "io/prometheus/metrics/shaded/com_google_protobuf_4_35_0/",
+        "originalPrefix": "com/google/protobuf/",
+        "javaMembers": 209,
+        "parentPoms": {
+          "io.prometheus:client_java:1.7.0": "91ba21845586119515f5a05f80d40976da3ee89278dd82ec7ab5b20a9ec8e94e",
+          "io.prometheus:client_java_parent:1.7.0": "fac00f4574437f3320b83a5465269041c88c588b9663ee85b8a1a4a00f708ec0",
+          "com.google.protobuf:protobuf-parent:4.35.0": "5b3c7534d2b0e4105ab706e410540e04de67daef73266ea3fdcbf379ea4da835"
+        },
+        "declaredLicense": "BSD-3-Clause",
+        "legalDocument": {
+          "path": "Protobuf/LICENSE",
+          "sha256": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d"
+        }
+      }
+    },
+    "io.prometheus:prometheus-metrics-exposition-textformats:1.7.0": {
+      "sha256": {
+        "binary": "7e49065895a35181c57f2c3c6d07b7b3f9b5754cd6422e0a7bd793f20a29c28a",
+        "pom": "babdc9c9e89a1aedbe4dcf62e41c10e241db2f3bc44aeb61c6558053143e6a0b",
+        "source": "e34b3283851890a5369d2591f424e2ecad4e807700318cc8c903e6e8d736ce0f"
+      },
+      "documents": [
+        "Prometheus/LICENSE",
+        "Prometheus/NOTICE"
+      ],
+      "declaredLicense": "Apache-2.0",
+      "releaseCommit": "574fb73e4d7eec6bbfd483378600579b966631a6",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 8,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      }
+    },
+    "com.h2database:h2:2.4.240": {
+      "sha256": {
+        "binary": "29b70e427cc1c40cdc376283adbb0cc62853073797bb5fe5761f81fe73d57ce0",
+        "pom": "27af4b7805856b3170d587e0a02caac93d421f875cfc9497dbf5ffd7f3247a4a",
+        "source": "a853be74b3f6d63438c53d19e2c368f158ee622499422ba586d1f8bc17b843e2"
+      },
+      "documents": [
+        "H2/LICENSE.txt",
+        "H2/h2/src/docsrc/html/license.html"
+      ],
+      "declaredLicense": "MPL-2.0 OR EPL-1.0",
+      "releaseCommit": "c8eb81be7a30786b7534377a7e475bdaa08aeeb8",
+      "sourceIdentity": {
+        "exactGitBlobMatches": 840,
+        "lineEndingNormalizedMatches": 0,
+        "exactReleaseSourceAnchors": 0
+      },
+      "distributionChoice": "MPL-2.0"
+    }
+  }
+}

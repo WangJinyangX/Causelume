@@ -1,5 +1,9 @@
 import hashlib
 import io
+import json
+from pathlib import Path
+import shutil
+import tempfile
 import unittest
 from urllib.error import HTTPError
 import warnings
@@ -7,6 +11,7 @@ import zipfile
 
 from java_source_materials import (CENTRAL, collect_java, coordinates, official_checksum, original_notices,
                                    verify_pom)
+from java_reviewed_legal import ReviewedJavaLegal
 
 
 def zipped(entries):
@@ -46,11 +51,11 @@ class MavenFixture:
     def retain(self, path, original, evidence):
         self.retained[path] = (original, evidence)
 
-    def collect(self, entries=None, dependencies="example.demo:sample:jar:1.2.3:runtime"):
+    def collect(self, entries=None, dependencies="example.demo:sample:jar:1.2.3:runtime", reviewed=None):
         if entries is None:
             entries = [("BOOT-INF/lib/sample-1.2.3.jar", self.binary)]
         with zipfile.ZipFile(io.BytesIO(zipped(entries))) as outer:
-            return collect_java(outer, dependencies, self.fetch, self.retain)
+            return collect_java(outer, dependencies, self.fetch, self.retain, reviewed)
 
 
 class JavaSourceMaterialsTest(unittest.TestCase):
@@ -164,6 +169,193 @@ class JavaSourceMaterialsTest(unittest.TestCase):
                    b"<artifactId>sample</artifactId></project>", fields)
         with self.assertRaises(ValueError):
             verify_pom(pom("example.demo", "sample", "1.0.0"), fields)
+
+
+class ReviewedJavaLegalTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def catalog(self, fixture, *, shade=None, changed_identity=None):
+        source, runtime = self.root / "source", self.root / "runtime"
+        source.mkdir()
+        raw = b"Official example original text\r\n"
+        (source / "LICENSE").write_bytes(raw)
+        g, a, v = fixture.coordinate
+        values = {"binary": hashlib.sha256(fixture.binary).hexdigest(),
+                  "pom": hashlib.sha256(pom(g, a, v)).hexdigest(),
+                  "source": hashlib.sha256(fixture.source).hexdigest()}
+        if changed_identity:
+            values[changed_identity] = "0" * 64
+        row = {"sha256": values, "documents": ["LICENSE"], "releaseCommit": "1" * 40,
+               "declaredLicense": "MIT", "sourceIdentity": {"exactGitBlobMatches": 1}}
+        if shade is not None:
+            row["shaded"] = shade
+        catalog = {"schemaVersion": 1, "documents": {"LICENSE": {"bytes": len(raw),
+                   "sha256": hashlib.sha256(raw).hexdigest(), "url": "https://raw.githubusercontent.com/example/repo/" + "1" * 40 + "/LICENSE",
+                   "commit": "1" * 40, "originalPath": "LICENSE", "sourceKind": "upstream-release-original"}},
+                   "artifacts": {":".join(fixture.coordinate): row}}
+        if shade is not None:
+            shaded_raw = b"Official example BSD original\n"
+            (source / "Protobuf").mkdir()
+            (source / "Protobuf/LICENSE").write_bytes(shaded_raw)
+            row["documents"].append("Protobuf/LICENSE")
+            catalog["documents"]["Protobuf/LICENSE"] = {
+                "bytes": len(shaded_raw), "sha256": hashlib.sha256(shaded_raw).hexdigest(),
+                "url": "https://raw.githubusercontent.com/protocolbuffers/protobuf/" + "2" * 40 + "/LICENSE",
+                "commit": "2" * 40, "originalPath": "LICENSE", "sourceKind": "upstream-release-original"}
+        (source / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+        shutil.copytree(source, runtime)
+        return source, runtime
+
+    def test_exact_missing_legal_supplement_and_runtime_bytes(self):
+        fixture = MavenFixture(with_legal=False)
+        source, runtime = self.catalog(fixture)
+        reviewed = ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+        row, = fixture.collect(reviewed=reviewed)
+        reviewed.finish()
+        self.assertEqual(row["legalMaterials"][0]["kind"], "reviewed-original-java-legal-text")
+        self.assertEqual(fixture.retained["java/reviewed-original/LICENSE"][0], b"Official example original text\r\n")
+        self.assertEqual(fixture.retained["java/reviewed-original/catalog.json"][0], (runtime / "catalog.json").read_bytes())
+
+    def test_any_reviewed_identity_change_rejected(self):
+        for kind in ("binary", "pom", "source"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                fixture = MavenFixture(with_legal=False)
+                source, runtime = self.catalog(fixture, changed_identity=kind)
+                reviewed = ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+                with self.assertRaisesRegex(ValueError, "exact identity review"):
+                    fixture.collect(reviewed=reviewed)
+
+    def test_missing_or_changed_copy_and_unknown_files_rejected(self):
+        for mutation in (lambda s, r: (r / "LICENSE").unlink(),
+                         lambda s, r: (r / "LICENSE").write_bytes(b"Changed runtime"),
+                         lambda s, r: (s / "LICENSE").write_bytes(b"Changed source"),
+                         lambda s, r: (r / "catalog.json").write_bytes(b"{}"),
+                         lambda s, r: (r / "extra.txt").write_bytes(b"Unexpected")):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                fixture = MavenFixture(with_legal=False)
+                source, runtime = self.catalog(fixture)
+                mutation(source, runtime)
+                with self.assertRaises(ValueError):
+                    ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+
+    def test_unused_review_requires_new_review(self):
+        fixture = MavenFixture(with_legal=False)
+        source, runtime = self.catalog(fixture)
+        reviewed = ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+        with self.assertRaisesRegex(ValueError, "no longer matches"):
+            reviewed.finish()
+
+    def shaded_fixture(self, *, mismatch=False):
+        fixture = MavenFixture(with_legal=False)
+        fixture.coordinate = ("io.prometheus", "prometheus-metrics-exposition-formats", "1.2.3")
+        g, a, v = fixture.coordinate
+        fixture.url = CENTRAL + f"{g.replace('.', '/')}/{a}/{v}/{a}-{v}"
+        source_prefix, original_prefix = "io/prometheus/metrics/shaded/proto/", "com/example/proto/"
+        source_value = b"package io.prometheus.metrics.shaded.proto; class Example {}"
+        if mismatch:
+            source_value += b"// unreviewed change"
+        fixture.source = zipped([(source_prefix + "Example.java", source_value)])
+        fixture.content = {fixture.url + ".jar": fixture.binary, fixture.url + ".pom": pom(g, a, v),
+                           fixture.url + "-sources.jar": fixture.source}
+        original = zipped([(original_prefix + "Example.java", b"package com.example.proto; class Example {}")])
+        og, oa, ov = ("example.proto", "original", "3.4.5")
+        url = CENTRAL + "example/proto/original/3.4.5/original-3.4.5"
+        parent = pom("example.proto", "parent", "3.4.5")
+        fixture.content.update({url + "-sources.jar": original, url + ".pom": pom(og, oa, ov),
+                                CENTRAL + "example/proto/parent/3.4.5/parent-3.4.5.pom": parent})
+        shade = {"coordinate": ":".join((og, oa, ov)), "sourceSha256": hashlib.sha256(original).hexdigest(),
+                 "pomSha256": hashlib.sha256(pom(og, oa, ov)).hexdigest(), "releaseCommit": "2" * 40,
+                 "relocatedPrefix": source_prefix, "originalPrefix": original_prefix, "javaMembers": 1,
+                 "parentPoms": {"example.proto:parent:3.4.5": hashlib.sha256(parent).hexdigest()},
+                 "declaredLicense": "BSD-3-Clause",
+                 "legalDocument": {"path": "Protobuf/LICENSE", "sha256": hashlib.sha256(b"Official example BSD original\n").hexdigest()}}
+        return fixture, shade
+
+    def collect_shaded(self, fixture, reviewed):
+        g, a, v = fixture.coordinate
+        return fixture.collect([(f"BOOT-INF/lib/{a}-{v}.jar", fixture.binary)], f"{g}:{a}:jar:{v}:runtime", reviewed)
+
+    def test_shaded_original_source_and_parent_pom_binding(self):
+        fixture, shade = self.shaded_fixture()
+        source, runtime = self.catalog(fixture, shade=shade)
+        reviewed = ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+        row, = self.collect_shaded(fixture, reviewed)
+        reviewed.finish()
+        self.assertEqual(row["shadedDependency"]["relocation"]["matchedJavaMembers"], 1)
+        self.assertEqual(row["shadedDependency"]["declaredLicense"], "BSD-3-Clause")
+        self.assertEqual(row["shadedDependency"]["legalMaterials"][0]["path"], "java/reviewed-original/Protobuf/LICENSE")
+        self.assertEqual(row["shadedDependency"]["legalMaterials"][0]["sha256"], shade["legalDocument"]["sha256"])
+        self.assertEqual([item["path"] for item in row["legalMaterials"]], ["java/reviewed-original/LICENSE"])
+        self.assertIn("java/reviewed-original/Protobuf/LICENSE", fixture.retained)
+        self.assertIn("example.proto:parent:3.4.5", row["shadedDependency"]["parentPoms"])
+        self.assertTrue(any(c[0].endswith("original-3.4.5-sources.jar") for c in fixture.calls))
+
+    def test_shaded_license_identity_and_scope_fail_closed(self):
+        for mutation in (lambda row, docs: row["shaded"].pop("declaredLicense"),
+                         lambda row, docs: row["shaded"].update(declaredLicense="Apache-2.0"),
+                         lambda row, docs: row["shaded"].pop("legalDocument"),
+                         lambda row, docs: row["shaded"]["legalDocument"].update(path="LICENSE"),
+                         lambda row, docs: row["shaded"]["legalDocument"].update(sha256="0" * 64),
+                         lambda row, docs: row["documents"].remove("Protobuf/LICENSE"),
+                         lambda row, docs: row["shaded"].update(releaseCommit="3" * 40),
+                         lambda row, docs: docs["Protobuf/LICENSE"].update(originalPath="NOTICE")):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                fixture, shade = self.shaded_fixture()
+                source, runtime = self.catalog(fixture, shade=shade)
+                catalog = json.loads((source / "catalog.json").read_bytes())
+                mutation(catalog["artifacts"][":".join(fixture.coordinate)], catalog["documents"])
+                for root in (source, runtime):
+                    (root / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "shaded dependency"):
+                    ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+
+    def test_unreviewed_or_changed_shading_rejected(self):
+        fixture, shade = self.shaded_fixture(mismatch=True)
+        source, runtime = self.catalog(fixture, shade=shade)
+        reviewed = ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+        with self.assertRaisesRegex(ValueError, "relocated Java source differs"):
+            self.collect_shaded(fixture, reviewed)
+        with self.assertRaisesRegex(ValueError, "requires exact reviewed"):
+            self.collect_shaded(fixture, None)
+
+    def test_shaded_identity_and_scope_changes_rejected(self):
+        for mutation in (lambda shade: shade.update(sourceSha256="0" * 64),
+                         lambda shade: shade.update(pomSha256="0" * 64),
+                         lambda shade: shade.update(javaMembers=2),
+                         lambda shade: shade["parentPoms"].update({"example.proto:parent:3.4.5": "0" * 64})):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                self.root = Path(directory)
+                fixture, shade = self.shaded_fixture()
+                mutation(shade)
+                source, runtime = self.catalog(fixture, shade=shade)
+                reviewed = ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+                with self.assertRaises(ValueError):
+                    self.collect_shaded(fixture, reviewed)
+
+    def test_known_family_version_change_requires_review_even_with_legal_text(self):
+        fixture = MavenFixture()
+        source, runtime = self.catalog(fixture)
+        reviewed = ReviewedJavaLegal(source, runtime, fixture.fetch, fixture.retain)
+        row = {"groupId": "example.demo", "artifactId": "sample", "version": "1.2.4", "legalMaterials": [{"fixture": True}]}
+        with self.assertRaisesRegex(ValueError, "exact identity review"):
+            reviewed.apply(row, fixture.source)
+
+    def test_actual_catalog_original_files_and_build_context_contract(self):
+        fixture = MavenFixture()
+        root = Path(__file__).resolve().parents[1]
+        source = root / "deploy/licenses/java-original"
+        reviewed = ReviewedJavaLegal(source, source, fixture.fetch, fixture.retain)
+        self.assertEqual(len(reviewed.artifacts), 15)
+        self.assertEqual(len(reviewed.documents), 16)
+        self.assertIn("COPY deploy/licenses/java-original/ /usr/share/causelume/licenses/java-original/", (root / "backend/Dockerfile").read_text())
+        self.assertIn("!deploy/licenses/java-original/**", (root / ".dockerignore").read_text())
+        self.assertIn("deploy/licenses/java-original/** -text", (root / ".gitattributes").read_text())
 
 
 if __name__ == "__main__":
