@@ -64,7 +64,6 @@ python scripts/collect_image_sources.py --app <APP_IMAGE> --agent <AGENT_IMAGE> 
   --holmes <HOLMES_IMAGE> --app-archive app.tar --agent-archive agent.tar --holmes-archive holmes.tar --version <VERSION> --output <LOCAL_OUTPUT_DIRECTORY>
 ```
 
-Source collection must complete before publishing the images. The collector uses Go to inspect and verify the three bundled Go executables and their module sources. A missing exact
-version or checksum mismatch is a release failure; do not publish a partial bundle.
+Source collection must complete before publishing the images. The current Holmes image removes the unused `argocd`, `helm`, and `kubectl` executables before copying its runtime filesystem into the final image. The release workflow verifies these CLIs are absent. A missing exact version or checksum mismatch is a release failure; do not publish a partial bundle. The candidate scan receipt records only exact image identity, report hashes and aggregate clean findings from the three container-image archive scans. Raw reports (including the previous published-image scan and source-build scans in Verify) remain in the CI runner; Verify records a separate two-image verification-only receipt after its successful source scans. Neither receipt alone is legal, business or release acceptance.
 This source collection does not make the Causelume application subject to the
 licenses of independently distributed operating-system tools or runtimes.

@@ -35,6 +35,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: python scripts/test_project_version.py
+      - run: python scripts/test_candidate_metadata.py
       - run: mvn -B -f backend/pom.xml verify
       - uses: actions/setup-node@v7.1.0
         with:
@@ -92,20 +93,27 @@ jobs:
         run: docker compose -f compose.yaml -f deploy/compose/build.yaml up -d --build --wait --wait-timeout 180 app agent checkout
       - run: python scripts/e2e.py --env-file .env
       - name: Scan candidate images
+        id: source_scan
         run: |
           mkdir -p /tmp/image-scan
           docker save causelume-app -o /tmp/image-scan/app.tar
           docker save causelume-agent -o /tmp/image-scan/agent.tar
           failed=0
           for image in app agent; do
-            docker run --rm -v /tmp/trivy-cache:/root/.cache/trivy -v /tmp/image-scan:/scan aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --input /scan/${image}.tar --format json --output /scan/${image}.json --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 || failed=1
+            docker run --rm -v /tmp/trivy-cache:/root/.cache/trivy -v /tmp/image-scan:/scan aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --input /scan/${image}.tar --scanners vuln,secret --format json --output /scan/${image}.json --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL --exit-code 1 || failed=1
           done
           exit "$failed"
+      - name: Record source verification scan evidence only
+        id: source_scan_metadata
+        if: steps.source_scan.outcome == 'success'
+        run: python scripts/candidate_metadata.py verify-source-scan --directory /tmp/image-scan --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - uses: actions/upload-artifact@v7.0.2
-        if: always()
+        if: always() && steps.source_scan_metadata.outcome == 'success'
         with:
           name: candidate-image-scan
-          path: /tmp/image-scan/*.json
+          path: /tmp/image-scan/verify-scan-metadata.json
+          if-no-files-found: error
+          retention-days: 7
 
   postgres:
     runs-on: ubuntu-latest

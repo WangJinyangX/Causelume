@@ -34,8 +34,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci && npx playwright install --with-deps chromium
         working-directory: frontend
-      - name: Verify project version agreement
-        run: python scripts/test_project_version.py
+      - name: Verify project version and candidate metadata contracts
+        run: |
+          python scripts/test_project_version.py
+          python scripts/test_candidate_metadata.py
       - name: Initialize offline acceptance configuration
         run: python scripts/init_env.py
       - name: Verify image content identity parsing
@@ -73,6 +75,7 @@ jobs:
             -v "$PWD/agent/holmes-models.yaml:/contract/holmes-models.yaml:ro" \
             ghcr.io/wangjinyangx/causelume-holmes:$GITHUB_SHA /contract/verify.py
       - name: Scan release images
+        id: scan_release
         if: inputs.candidate_run_id == ''
         run: |
           docker save ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} -o /tmp/app.tar
@@ -80,29 +83,33 @@ jobs:
           docker save ghcr.io/wangjinyangx/causelume-holmes:$GITHUB_SHA -o /tmp/holmes.tar
           failed=0
           for image in app agent holmes; do
-            docker run --rm -v /tmp/trivy-cache:/root/.cache/trivy -v /tmp:/scan aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --input /scan/${image}.tar --format json --output /scan/${image}-scan.json --exit-code 1 --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL || failed=1
+            docker run --rm -v /tmp/trivy-cache:/root/.cache/trivy -v /tmp:/scan aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --input /scan/${image}.tar --scanners vuln,secret --format json --output /scan/${image}-scan.json --exit-code 1 --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL || failed=1
           done
           exit "$failed"
+      - name: Record minimal candidate scan evidence
+        id: scan_metadata
+        if: inputs.candidate_run_id == '' && steps.scan_release.outcome == 'success'
+        run: python scripts/candidate_metadata.py create --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Collect corresponding sources and candidate checksums
+        id: source_materials
         if: inputs.candidate_run_id == ''
         run: |
           version=$(python -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
           python scripts/collect_image_sources.py --app ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} --agent ghcr.io/wangjinyangx/causelume-agent:${GITHUB_SHA} --holmes ghcr.io/wangjinyangx/causelume-holmes:${GITHUB_SHA} --holmes-archive /tmp/holmes.tar --app-archive /tmp/app.tar --agent-archive /tmp/agent.tar --version "$version" --output /tmp/sources
           cp /tmp/sources/manifest.json /tmp/source-manifest.json
+          python scripts/candidate_metadata.py verify --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           printf '%s\n' "$GITHUB_SHA" > /tmp/commit.txt
           cd /tmp
-          sha256sum app.tar agent.tar holmes.tar app-scan.json agent-scan.json holmes-scan.json source-manifest.json commit.txt causelume-v*-third-party-sources.zip > candidate-SHA256SUMS
+          bundle="causelume-v${version}-third-party-sources.zip"
+          sha256sum app.tar agent.tar holmes.tar candidate-metadata.json source-manifest.json commit.txt "$bundle" > candidate-SHA256SUMS
+          echo "bundle=/tmp/$bundle" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7.0.2
-        if: always() && inputs.candidate_run_id == ''
+        if: always() && inputs.candidate_run_id == '' && steps.scan_metadata.outcome == 'success'
         with:
           name: candidate-metadata
-          path: |
-            /tmp/source-manifest.json
-            /tmp/commit.txt
-            /tmp/candidate-SHA256SUMS
-            /tmp/app-scan.json
-            /tmp/agent-scan.json
-            /tmp/holmes-scan.json
+          path: /tmp/candidate-metadata.json
+          if-no-files-found: error
+          retention-days: 7
       - uses: actions/upload-artifact@v7.0.2
         if: inputs.candidate_run_id == ''
         with:
@@ -115,10 +122,8 @@ jobs:
             /tmp/source-manifest.json
             /tmp/commit.txt
             /tmp/candidate-SHA256SUMS
-            /tmp/app-scan.json
-            /tmp/agent-scan.json
-            /tmp/holmes-scan.json
-            /tmp/causelume-v*-third-party-sources.zip
+            /tmp/candidate-metadata.json
+            ${{ steps.source_materials.outputs.bundle }}
       - name: Validate the candidate run
         if: inputs.candidate_run_id != ''
         env:
@@ -145,10 +150,13 @@ jobs:
           run-id: ${{ inputs.candidate_run_id }}
       - name: Verify and load the validated candidate
         if: inputs.candidate_run_id != ''
+        env:
+          CANDIDATE_RUN: ${{ inputs.candidate_run_id }}
         run: |
           cd candidate
           sha256sum -c candidate-SHA256SUMS
           test "$(cat commit.txt)" = "$GITHUB_SHA"
+          python ../scripts/candidate_metadata.py verify --directory . --source "$GITHUB_SHA" --run-id "$CANDIDATE_RUN"
           docker load -i app.tar
           docker load -i agent.tar
           docker load -i holmes.tar

@@ -16,6 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 import zipfile
 
+from candidate_metadata import release_labels
 from image_identity import archive_identity
 
 HOLMES_REVISION = "9b3654e2c05f10637bf9bb7cee6883762ed59b8d"
@@ -85,7 +86,8 @@ def main():
     image_info = dict(zip(images, json.loads(subprocess.check_output(
         ["docker", "image", "inspect", *images.values()])), strict=True))
     metadata = {"version": args.version, "images": {name: info["Id"] for name, info in image_info.items()},
-                "imageLabels": {name: info["Config"]["Labels"] for name, info in image_info.items()},
+                "imageLabels": {name: release_labels(info["Config"]["Labels"], args.version, images[name])
+                                for name, info in image_info.items()},
                 "imageContent": {name: archive_identity(getattr(args, name + "_archive"), image)
                                  for name, image in images.items()}}
     metadata["alpinePackages"] = {}
