@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 from candidate_metadata import (COMPONENTS, FINDINGS, LABEL_PREFIX, PREFIX, SOURCE_URL, create_receipt,
-                                create_verification_receipt, release_labels, scan_summary, verify_receipt)
+                                create_verification_receipt, failure_diagnostics, release_labels, scan_summary, verify_receipt)
 
 
 SOURCE = "1" * 40
@@ -104,6 +104,46 @@ class CandidateMetadataTest(unittest.TestCase):
                 result = {**base["Results"][0], field: value}
                 with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                     scan_summary(json.dumps({**base, "Results": [result]}).encode(), "app", identity)
+
+    def test_failed_scan_diagnostics_report_counts_without_raw_values(self):
+        for component in COMPONENTS:
+            (self.root / (component + "-scan.exit")).write_text("0", encoding="ascii")
+        (self.root / "holmes-scan.exit").write_text("1", encoding="ascii")
+        findings = report("holmes", self.identities["holmes"])
+        findings["Results"][0].update(Vulnerabilities=[{"fixture": "synthetic-private-finding"}],
+                                      Secrets=[{"fixture": "synthetic-private-secret"}])
+        (self.root / "holmes-scan.json").write_text(json.dumps(findings), encoding="utf-8")
+        diagnostic = failure_diagnostics(self.root, SOURCE, VERSION, RUN)
+        self.assertTrue(diagnostic["diagnosticOnly"])
+        self.assertFalse(diagnostic["promotable"])
+        self.assertEqual(diagnostic["reports"]["app"], {"exit": "success", "reportStatus": "identity-and-inventory-verified",
+                                                       "findings": {"Vulnerabilities": 0, "Secrets": 0}})
+        self.assertEqual(diagnostic["reports"]["holmes"], {"exit": "failure", "reportStatus": "identity-and-inventory-verified",
+                                                          "findings": {"Vulnerabilities": 1, "Secrets": 1}})
+        self.assertNotIn("synthetic-private", json.dumps(diagnostic))
+        with self.assertRaises(ValueError):
+            verify_receipt(diagnostic, self.manifest, self.identities, SOURCE, VERSION, RUN)
+        with self.assertRaises(ValueError):
+            create_receipt(self.root, SOURCE, VERSION, RUN)
+
+    def test_failed_scan_diagnostics_reject_unknown_payload_and_identity(self):
+        (self.root / "app-scan.exit").write_text("1", encoding="ascii")
+        (self.root / "agent-scan.exit").write_text("synthetic-private-status", encoding="ascii")
+        for mutate in (lambda x: x["Metadata"].update(ImageID="wrong"),
+                       lambda x: x["Results"][0].update(Class="unknown"),
+                       lambda x: x["Results"][0].update(Vulnerabilities=[None]),
+                       lambda x: x["Results"][0].update(Secrets=None),
+                       lambda x: x["Results"][0].update(Licenses=[{}]),
+                       lambda x: x["Results"][0].update(Unknown=[{}])):
+            with self.subTest(mutate=mutate):
+                changed = report("app", self.identities["app"])
+                mutate(changed)
+                (self.root / "app-scan.json").write_text(json.dumps(changed), encoding="utf-8")
+                diagnostic = failure_diagnostics(self.root, SOURCE, VERSION, RUN)
+                self.assertEqual(diagnostic["reports"]["app"], {"exit": "failure", "reportStatus": "unverified"})
+                for component in ("agent", "holmes"):
+                    self.assertEqual(diagnostic["reports"][component], {"exit": "unknown", "reportStatus": "unverified"})
+                self.assertNotIn("synthetic-private", json.dumps(diagnostic))
 
     def test_promotion_rejects_source_run_manifest_and_summary_drift(self):
         receipt = create_receipt(self.root, SOURCE, VERSION, RUN)
