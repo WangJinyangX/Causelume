@@ -16,6 +16,6 @@
 
 ## Validation and delivery
 
-- Backend: `mvn -f backend/pom.xml verify`; Agent: `python -m unittest discover -s agent -p "test*.py"`; frontend: `npm --prefix frontend test`. Run impacted contract, deployment and recovery checks from the documented entry points in isolated environments. Do not use the daily database or real production notifications for tests.
+- Backend: `mvn -f backend/pom.xml verify`; Agent: `python -m unittest discover -s agent -p "test*.py"`; frontend: `npm --prefix frontend run test:unit` and `npm --prefix frontend test`. Run impacted contract, deployment and recovery checks from the documented entry points in isolated environments. Do not use the daily database or real production notifications for tests.
 - For investigation changes, verify the evidence, permissions, tool contracts, offline/model boundary and human approval. For changes to release paths or deployment, verify actual candidate content, immutable image identity, source materials, safe recovery and public installation before publishing.
 - Do not weaken required checks or treat fixtures as real model or production acceptance. State validation results and limits accurately in the PR. Actual paid calls, production changes, publication and destructive cleanup require explicit authorization.

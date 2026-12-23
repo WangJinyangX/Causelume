@@ -254,7 +254,7 @@ docs/        接入手册、接口说明、业务规则与验证记录
 .github/     CI 检查与镜像发布工作流
 ~~~
 
-追踪刚才的工单操作，可从 [控制台交互](frontend/public/app.js) 查看[工单与调查页面](frontend/public/incident-views.js)和 [API 请求封装](frontend/public/api.js)，再看 [工单接口与事务](backend/src/main/java/io/causelume/Tickets.java)。调查链路依次经过 [任务创建](backend/src/main/java/io/causelume/Investigations.java)、[后台执行](backend/src/main/java/io/causelume/InvestigationWorker.java) 和 [调查编排](agent/investigator.py)，其中 [演示证据与离线判断](agent/checkout_evidence.py) 及 [注册数据源采集](agent/observability.py) 保持各自职责。
+追踪刚才的工单操作，可从 [控制台交互](frontend/public/app.js) 与 [路由数据加载](frontend/public/view-loader.js) 查看[工单与调查页面](frontend/public/incident-views.js)和 [API 请求封装](frontend/public/api.js)，再看 [工单接口与事务](backend/src/main/java/io/causelume/Tickets.java)。调查链路依次经过 [任务创建](backend/src/main/java/io/causelume/Investigations.java)、[后台执行](backend/src/main/java/io/causelume/InvestigationWorker.java) 和 [调查编排](agent/investigator.py)，其中 [演示证据与离线判断](agent/checkout_evidence.py) 及 [注册数据源采集](agent/observability.py) 保持各自职责。
 
 接口字段见 [API 契约](backend/API.md)，证据与模型工具见 [调查服务](agent/README.md)，其他操作按 [文档导航](docs/README.md) 查阅。
 
@@ -283,6 +283,7 @@ python -m pip install -r agent/requirements.txt
 npm --prefix frontend ci
 cd frontend
 npx playwright install chromium
+npm run test:unit
 npm test
 cd ..
 mvn -f backend/pom.xml verify
