@@ -36,6 +36,7 @@ jobs:
           python-version: "3.13"
       - run: python scripts/test_project_version.py
       - run: python scripts/test_candidate_metadata.py
+      - run: python scripts/test_java_source_materials.py
       - run: mvn -B -f backend/pom.xml verify
       - uses: actions/setup-node@v7.1.0
         with:

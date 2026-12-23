@@ -38,8 +38,12 @@ License and copyright locations inside the images:
   `/opt/java/openjdk/release`. OpenJDK uses GPL-2.0 with the Classpath Exception
   (and the notices for its third-party components).
 - Java libraries: `META-INF/LICENSE*`, `NOTICE*` and license directories inside
-  the nested dependency JARs in `/app/server.jar`; corresponding sources and
-  original notices are also in the source bundle. For dual-licensed libraries,
+  the nested dependency JARs in `/app/server.jar`; corresponding POMs, full source JARs,
+  published checksums and original legal text from the binary/source archives are in the source bundle.
+  The collector verifies each actual embedded binary against its official Maven release,
+  additionally compares the full official binary when only SHA-1 is published, and
+  records SHA-256 and original checksum algorithm separately. A missing original legal
+  text requires exact upstream review; these receipts do not determine per-file licensing. For dual-licensed libraries,
   Causelume distributes Logback under EPL-2.0, H2 under MPL-2.0, and Jakarta
   Annotation/Mail and Angus Mail under EPL-2.0; per-file EDL terms remain intact.
 - Alpine: exact package name/version, license expression and source commit are
