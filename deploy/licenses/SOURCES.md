@@ -11,7 +11,7 @@ The release matching the image's `org.opencontainers.image.version` label provid
 
 https://github.com/WangJinyangX/Causelume/releases
 
-For the v1.4.0 release, download the
+For the historical v1.4.0 release, download the
 [v1.4.0 corresponding source ZIP](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/causelume-v1.4.0-third-party-sources.zip)
 and verify it against
 [v1.4.0 SHA256SUMS](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/SHA256SUMS).

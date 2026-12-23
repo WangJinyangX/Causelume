@@ -6,7 +6,7 @@
 
 [快速开始](#快速开始) · [第一次体验](#第一次体验) · [完整故障流程](#完成一条故障流程) · [源码阅读入口](#源码阅读入口) · [文档导航](docs/README.md) · [Linux 部署](docs/production-setup.md)
 
-**[v1.4.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0)** 是已发布稳定版。当前开发分支正在调整工程目录，下面源码开发命令适用于当前检出；稳定版部署请使用对应 Tag 的文件。[版本说明](docs/release-1.4.0.md) · [模型评测方法](docs/agent-evaluation.md) · [历史版本](https://github.com/WangJinyangX/Causelume/releases)
+**当前源码版本：v1.5.0。** 正式发布状态以 [Releases](https://github.com/WangJinyangX/Causelume/releases) 为准；发布前请使用下方源码开发方式，或使用上一正式版 [v1.4.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0) 对应的部署文件。[工程迁移说明](docs/release-1.5.0.md) · [模型评测方法](docs/agent-evaluation.md)
 
 ## 控制台实景
 
@@ -52,7 +52,7 @@
 
 值班人员选定工单和调查范围后，平台检查权限与额度。Agent 采集一次指标和脱敏日志，冻结为带时间和来源的快照。离线规则直接分析快照，HolmesGPT 只能通过两项只读工具核对本次证据。值班人员据此判断原因、执行修复并记录恢复结果。模型调用中断且费用不明时，平台保留预留记录，等待人工对账，不自动重发。
 
-v1.4.0 在隔离环境中验证了离线 503 故障到 200 恢复的流程。两张真实模型测试工单中，一次调用中断，另一张完成调查和关单。详见[本版验收范围](docs/release-1.4.0.md#验收范围与限制)和[调查流程](agent/README.md#一次调查的执行顺序)。
+v1.4.0 在隔离环境中验证了离线 503 故障到 200 恢复的流程。两张真实模型测试工单中，一次调用中断，另一张完成调查和关单。详见[v1.4.0 历史验收范围](docs/release-1.4.0.md#验收范围与限制)和[调查流程](agent/README.md#一次调查的执行顺序)。
 
 ## 快速开始
 
@@ -75,27 +75,21 @@ docker version
 docker compose version
 ~~~
 
-首次启动需要联网从 GHCR 拉取公开镜像，无需登录 GitHub。默认采用离线调查模式，无需模型密钥、域名或 SMTP。
+以下发布镜像命令仅在 v1.5.0 正式发布后使用；发布前请参考上方对应历史 Tag 或源码开发方式。首次启动需要联网从 GHCR 拉取公开镜像，无需登录 GitHub。默认采用离线调查模式，无需模型密钥、域名或 SMTP。
 
-v1.4.0 发布镜像的平台为 `linux/amd64`。Windows Docker Desktop 使用 Linux 容器，Linux x86-64 使用 Docker Engine 与 Compose。ARM64 和 macOS 未做本版宿主验收。
+v1.5.0 的目标发布平台为 `linux/amd64`。Windows Docker Desktop 使用 Linux 容器，Linux x86-64 使用 Docker Engine 与 Compose。ARM64 和 macOS 不在当前宿主验收范围内。
 
 ### 获取版本并配置
 
 ~~~sh
-git clone --branch v1.4.0 --depth 1 https://github.com/WangJinyangX/Causelume.git
+git clone --branch v1.5.0 --depth 1 https://github.com/WangJinyangX/Causelume.git
 cd Causelume
 python scripts/init_env.py
 ~~~
 
 初始化脚本在项目根目录生成带随机本地凭据的 `.env`。首次体验沿用默认 `AGENT_MODE=offline`。已有部署请先查看下方「已有部署与本机配置」。
 
-v1.4.0 标签中的 Compose 仍指向迁移前的镜像仓库。首次启动前，将 `.env` 中的三个镜像变量设为以下值。
-
-~~~dotenv
-APP_IMAGE=ghcr.io/wangjinyangx/causelume-app:v1.4.0
-AGENT_IMAGE=ghcr.io/wangjinyangx/causelume-agent:v1.4.0
-HOLMES_IMAGE=ghcr.io/wangjinyangx/causelume-holmes:v1.4.0
-~~~
+v1.5.0 的默认 Compose 已使用当前 GitHub 账号及对应版本镜像，不需要手动填写镜像变量；有自定义镜像或升级要求时，请使用对应正式 Release 清单的不可变摘要。
 
 ### 启动发布镜像
 
@@ -106,15 +100,15 @@ docker compose up -d --no-build --wait --wait-timeout 180 app agent checkout
 
 执行 `docker compose ps`，确认 `app`、`agent`、`checkout` 三个服务均为 `healthy`。
 
-以上命令使用 v1.4.0 Tag 的部署文件。`checkout` 使用与 `agent` 相同的镜像，通过独立命令启动示例服务。
+以上命令使用 v1.5.0 Tag 的部署文件。`checkout` 使用与 `agent` 相同的镜像，通过独立命令启动示例服务。
 
 | Compose 服务 | 公开镜像 |
 |---|---|
-| `app` | `ghcr.io/wangjinyangx/causelume-app:v1.4.0` |
-| `agent`、`checkout` | `ghcr.io/wangjinyangx/causelume-agent:v1.4.0` |
-| `holmes`（可选） | `ghcr.io/wangjinyangx/causelume-holmes:v1.4.0` |
+| `app` | `ghcr.io/wangjinyangx/causelume-app:v1.5.0` |
+| `agent`、`checkout` | `ghcr.io/wangjinyangx/causelume-agent:v1.5.0` |
+| `holmes`（可选） | `ghcr.io/wangjinyangx/causelume-holmes:v1.5.0` |
 
-App、Agent 和 Holmes 均提供版本标签与对应的完整源码提交号标签。[Release 镜像清单](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json)记录源码提交和不可变摘要。[app Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [agent Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent)
+正式发布时，App、Agent 和 Holmes 提供版本标签与对应的完整源码提交号标签。[Releases](https://github.com/WangJinyangX/Causelume/releases) 中对应版本的 `images.json` 记录源码提交和不可变摘要。[app Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [agent Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent)
 
 ### 访问与登录
 
@@ -186,7 +180,7 @@ python scripts/e2e.py --env-file .env --expect-mode offline
 
 Linux 单机部署使用 PostgreSQL 18、Caddy HTTPS 和强制 TOTP。发布脚本会构建维护镜像，已有实例升级时会停应用并执行加密备份。请先准备恢复点和维护窗口。
 
-- [首次主机准备](docs/production-setup.md#首次主机准备)涵盖域名、凭据、镜像摘要和发布命令。版本标签与正式镜像的对应关系见 [images.json](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json)。
+- [首次主机准备](docs/production-setup.md#首次主机准备)涵盖域名、凭据、镜像摘要和发布命令。版本标签与正式镜像的对应关系见 [Releases](https://github.com/WangJinyangX/Causelume/releases) 中对应版本的 `images.json`。
 - [观测接入](deploy/observability/README.md)说明如何采集项目指标和日志。多个团队共用后端时，先配置[团队标签与告警路由](docs/production-setup.md#同一组织内的多团队接入)。
 - [生产接入手册](docs/production-setup.md)列出 SMTP、模型预算、异地备份、恢复演练和机外探测的配置。上线前按[部署检查表](docs/operations.md#部署检查)在实际环境逐项验证。
 
@@ -304,4 +298,4 @@ python scripts/verify_candidate.py
 
 本项目自有代码和素材采用 [MIT 许可证](LICENSE)，Copyright (c) 2026 W205614。第三方依赖和独立运行的外部组件保留各自许可证，详见 [第三方说明](THIRD_PARTY_NOTICES.md)。
 
-v1.4.0 镜像的 [第三方对应源码包](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/causelume-v1.4.0-third-party-sources.zip) 可用 [本版 SHA256SUMS](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/SHA256SUMS) 校验。
+从 [Releases](https://github.com/WangJinyangX/Causelume/releases) 下载正式镜像对应版本的第三方源码包和 `SHA256SUMS` 进行校验。上一版 v1.4.0 的 [原始第三方源码包](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/causelume-v1.4.0-third-party-sources.zip) 和 [校验文件](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/SHA256SUMS) 保留历史追溯。
