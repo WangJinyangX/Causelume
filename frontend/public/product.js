@@ -169,12 +169,6 @@ export async function productAction(op, arg, context) {
   } else if (op === "userPassword") {
     form("重置用户密码", field("newPassword", "新密码（至少12字符）", "", "password", true),
       values => request("/users/" + arg + "/password", values).then(() => "users"));
-  } else if (op === "profile") {
-    form("通知邮箱", field("email", "邮箱", me.email || "", "email", true), async values => {
-      await request("/account/profile", values);
-      await context.refreshMe();
-      return "account";
-    });
   } else if (op === "retention") {
     const preview = await request("/retention/preview?days=90");
     if (!context.isCurrent()) return true;

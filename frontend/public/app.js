@@ -429,8 +429,7 @@ root.onclick = async (e) => {
     if (await teamAction(op, arg, { form, input, select, area, request, data, ticket, isCurrent: () => epoch === actionEpoch }))
       return;
     if (await productAction(op, arg, { form, input, request, data, ticket, me, render,
-      isCurrent: () => epoch === actionEpoch,
-      refreshMe: async () => { me = await request("/me"); }
+      isCurrent: () => epoch === actionEpoch
     })) return;
   } catch (err) {
     if (epoch === actionEpoch) reportLate(err.message);
