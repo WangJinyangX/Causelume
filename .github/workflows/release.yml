@@ -38,6 +38,7 @@ jobs:
         run: |
           python scripts/test_project_version.py
           python scripts/test_candidate_metadata.py
+          python scripts/test_java_source_materials.py
       - name: Initialize offline acceptance configuration
         run: python scripts/init_env.py
       - name: Verify image content identity parsing

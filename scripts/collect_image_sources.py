@@ -18,6 +18,7 @@ import zipfile
 
 from candidate_metadata import release_labels
 from image_identity import archive_identity
+from java_source_materials import CENTRAL, collect_java
 
 HOLMES_REVISION = "9b3654e2c05f10637bf9bb7cee6883762ed59b8d"
 HOLMES_VERSION = "0.49.0"
@@ -54,10 +55,10 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     downloads = []
 
-    def fetch(url, relative, expected=None, algorithm="sha256", record=True):
+    def fetch(url, relative, expected=None, algorithm="sha256", record=True, refresh=False):
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not path.exists() or (expected and hashlib.new(algorithm, path.read_bytes()).hexdigest() != expected):
+        if refresh or not path.exists() or (expected and hashlib.new(algorithm, path.read_bytes()).hexdigest() != expected):
             # Large source archives have suffered truncated HTTPS transfers in
             # release checks. Retry network failures only, at most three times;
             # HTTP failures and checksum mismatches remain immediate failures.
@@ -65,6 +66,8 @@ def main():
                 print(f"Downloading ({attempt}/3) " + url, flush=True)
                 try:
                     with urlopen(Request(url, headers={"User-Agent": "Causelume-source-bundle"}), timeout=120) as response:
+                        if url.startswith(CENTRAL) and response.geturl() != url:
+                            raise RuntimeError("Unexpected redirect for official Maven release material")
                         data = response.read()
                     break
                 except HTTPError:
@@ -186,25 +189,23 @@ def main():
         subprocess.run(["docker", "cp", container + ":/app/server.jar", str(root / "candidate.jar")], check=True, stdout=subprocess.DEVNULL)
     finally:
         subprocess.run(["docker", "rm", container], check=True, stdout=subprocess.DEVNULL)
-    metadata["javaPackages"] = []
     dependencies = docker(args.app, "cat", "/usr/share/causelume/licenses/java-dependencies.txt").decode()
-    coordinates = {}
-    for group, artifact, version in re.findall(r"^\s*([\w.-]+):([\w.-]+):jar:([^:\s]+):(?:compile|runtime)", dependencies, re.M):
-        coordinates[f"{artifact}-{version}.jar"] = {"groupId": group, "artifactId": artifact, "version": version}
+
+    def retain_java_material(relative, original, evidence):
+        path = root / relative
+        if path.resolve() != path or not path.is_relative_to(root):
+            raise ValueError("Unexpected Java legal material destination")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if path.read_bytes() != original:
+                raise ValueError("Existing Java legal material differs")
+        else:
+            with path.open("xb") as target:
+                target.write(original)
+        downloads.append(evidence)
+
     with zipfile.ZipFile(root / "candidate.jar") as outer:
-        for entry in outer.namelist():
-            if not entry.startswith("BOOT-INF/lib/") or not entry.endswith(".jar"):
-                continue
-            fields = coordinates.get(Path(entry).name)
-            # Repackaging injects this Boot loader tool outside the dependency graph.
-            if fields is None and (match := re.fullmatch(r"spring-boot-jarmode-tools-(.+)\.jar", Path(entry).name)):
-                fields = {"groupId": "org.springframework.boot", "artifactId": "spring-boot-jarmode-tools", "version": match.group(1)}
-            if fields is None:
-                raise RuntimeError("Missing resolved Maven coordinates: " + entry)
-            group, artifact, version = (fields[key] for key in ("groupId", "artifactId", "version"))
-            metadata["javaPackages"].append(fields)
-            filename = f"{artifact}-{version}-sources.jar"
-            fetch(f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{artifact}/{version}/{filename}", f"java/{group}/{filename}")
+        metadata["javaPackages"] = collect_java(outer, dependencies, fetch, retain_java_material)
     metadata["downloads"] = sorted({row["path"]: row for row in downloads}.values(), key=lambda row: row["path"])
     manifest = root / "manifest.json"
     manifest.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
