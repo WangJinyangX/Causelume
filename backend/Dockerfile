@@ -3,7 +3,8 @@ WORKDIR /src
 COPY backend/pom.xml backend/pom.xml
 COPY frontend/public frontend/public
 COPY backend/src/main backend/src/main
-RUN --mount=type=cache,target=/root/.m2 mvn -q -f backend/pom.xml -Dmaven.test.skip=true package dependency:list -DincludeScope=runtime -DoutputFile=/src/runtime-dependencies.txt
+RUN --mount=type=cache,target=/root/.m2 mvn -q -f backend/pom.xml -Dmaven.test.skip=true package dependency:list -DincludeScope=runtime -DoutputFile=/src/runtime-dependencies.txt && \
+    set -- /src/backend/target/causelume-*.jar && test "$#" -eq 1 && test -f "$1" && test ! -L "$1" && cp "$1" /src/server.jar
 
 FROM eclipse-temurin:21-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 # Keep fixes from Alpine 3.24 that postdate the pinned base image.
@@ -13,7 +14,7 @@ RUN apk add --no-cache --upgrade busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl
 WORKDIR /app
 # Preserve the numeric identity that owns existing H2 volumes.
 RUN mkdir /app/data && chown 999:999 /app/data
-COPY --from=build /src/backend/target/causelume-1.4.0.jar /app/server.jar
+COPY --from=build /src/server.jar /app/server.jar
 COPY LICENSE THIRD_PARTY_NOTICES.md deploy/licenses/SOURCES.md /usr/share/causelume/licenses/
 COPY --from=build /src/runtime-dependencies.txt /usr/share/causelume/licenses/java-dependencies.txt
 RUN cp /lib/apk/db/installed /usr/share/causelume/licenses/alpine-packages.txt

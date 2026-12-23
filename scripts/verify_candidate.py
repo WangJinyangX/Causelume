@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 from e2e import Client
+from project_version import candidate_jar
 from verify_postgres import POSTGRES_IMAGE
 from verify_teams import exercise as exercise_teams
 
@@ -265,7 +266,7 @@ def manifest(root, jar, runtime, agent_runtime, backup_image, keys, app_image=No
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--jar", type=Path, default=ROOT / "backend/target/causelume-1.4.0.jar")
+    parser.add_argument("--jar", type=Path, help="defaults to the current project versioned JAR")
     parser.add_argument("--runtime-image", default=RUNTIME, help="Java 21 runtime image. The mounted JAR supplies the application.")
     parser.add_argument("--agent-runtime", help="existing Python image with agent requirements; mount current source code")
     parser.add_argument("--app-image", help="run the application from a locally available OCI candidate or published reference")
@@ -276,8 +277,11 @@ def main():
     args = parser.parse_args()
     if args.v9_recovery:
         args.app_image, args.agent_image = V9_APP, V9_AGENT
-    if not args.app_image and not args.jar.is_file():
-        parser.error("build the candidate with mvn -f backend/pom.xml package first")
+    if not args.app_image:
+        if args.jar is None:
+            args.jar = candidate_jar(ROOT)
+        if not args.jar.is_file():
+            parser.error(f"build the candidate with mvn -f backend/pom.xml package first: {args.jar}")
     project = "causelume-candidate-" + uuid4().hex[:12]
     keys = {k: secrets.token_hex(24) for k in ("POSTGRES_PASSWORD", "APP_DB_PASSWORD", "APP_MIGRATOR_PASSWORD",
             "APP_ADMIN_PASSWORD", "APP_OPERATOR_PASSWORD", "AGENT_TOKEN", "ALERTMANAGER_TOKEN", "ALERTMANAGER_ALPHA_TOKEN",

@@ -11,6 +11,8 @@ from pathlib import Path
 from urllib import request
 from urllib.error import URLError
 
+from project_version import candidate_jar
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -44,6 +46,9 @@ def start(stack, cmd, settings, url):
 
 
 def main():
+    jar = candidate_jar(ROOT)
+    if not jar.is_file():
+        raise FileNotFoundError(f"Build with mvn -f backend/pom.xml package first: {jar}")
     java_port, agent_port, checkout_port = free_port(), free_port(), free_port()
     app, agent, checkout = [f"http://127.0.0.1:{p}" for p in (java_port, agent_port, checkout_port)]
     admin, operator, bearer, control, reader = [secrets.token_urlsafe(24) for _ in range(5)]
@@ -53,7 +58,7 @@ def main():
         start(stack, [sys.executable, "agent/investigator.py"],
               dict(PORT=agent_port, DEMO_URL=checkout, AGENT_MODE="offline", AGENT_TOKEN=bearer,
                    EVIDENCE_TOKEN=reader), agent + "/health")
-        start(stack, ["java", "-jar", "backend/target/causelume-1.4.0.jar"],
+        start(stack, ["java", "-jar", str(jar)],
               dict(SERVER_PORT=java_port, SERVER_ADDRESS="127.0.0.1", APP_ADMIN_PASSWORD=admin,
                    APP_OPERATOR_PASSWORD=operator, APP_MFA_KEY=base64.b64encode(secrets.token_bytes(32)).decode(), AGENT_URL=agent, AGENT_TOKEN=bearer, DEMO_URL=checkout,
                    EVIDENCE_TOKEN=reader, APP_DB_URL="jdbc:h2:mem:acceptance;DB_CLOSE_DELAY=-1"), app + "/api/health")

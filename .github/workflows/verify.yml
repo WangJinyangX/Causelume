@@ -31,10 +31,11 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
-      - run: mvn -B -f backend/pom.xml verify
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
+      - run: python scripts/test_project_version.py
+      - run: mvn -B -f backend/pom.xml verify
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 22
