@@ -84,9 +84,15 @@ jobs:
           docker save ghcr.io/wangjinyangx/causelume-holmes:$GITHUB_SHA -o /tmp/holmes.tar
           failed=0
           for image in app agent holmes; do
-            docker run --rm -v /tmp/trivy-cache:/root/.cache/trivy -v /tmp:/scan aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --input /scan/${image}.tar --scanners vuln,secret --format json --output /scan/${image}-scan.json --exit-code 1 --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL || failed=1
+            status=0
+            docker run --rm -v /tmp/trivy-cache:/root/.cache/trivy -v /tmp:/scan aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image --input /scan/${image}.tar --scanners vuln,secret --format json --output /scan/${image}-scan.json --exit-code 1 --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL || status=$?
+            printf '%s\n' "$status" > /tmp/${image}-scan.exit
+            if [ "$status" -ne 0 ]; then failed=1; fi
           done
           exit "$failed"
+      - name: Diagnose failed scans without exporting raw findings
+        if: failure() && inputs.candidate_run_id == '' && steps.scan_release.outcome == 'failure'
+        run: python scripts/candidate_metadata.py diagnose-failed-scan --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Record minimal candidate scan evidence
         id: scan_metadata
         if: inputs.candidate_run_id == '' && steps.scan_release.outcome == 'success'
