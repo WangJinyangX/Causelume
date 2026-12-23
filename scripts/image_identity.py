@@ -7,7 +7,7 @@ import re
 import tarfile
 
 
-def archive_identity(archive, image):
+def archive_identity(archive, image, *, expected_labels=None):
     with tarfile.open(archive) as source:
         entries = json.load(source.extractfile("manifest.json"))
         matches = [entry for entry in entries if image in (entry.get("RepoTags") or [])]
@@ -15,6 +15,10 @@ def archive_identity(archive, image):
             raise ValueError("Expected exactly one saved image tagged " + image)
         raw = source.extractfile(matches[0]["Config"]).read()
     config = json.loads(raw)
+    if expected_labels is not None:
+        labels = config.get("config", {}).get("Labels")
+        if not isinstance(labels, dict) or any(labels.get(key) != value for key, value in expected_labels.items()):
+            raise ValueError("Saved image does not carry the expected OCI labels")
     diff_ids = config["rootfs"]["diff_ids"]
     if (config["rootfs"]["type"] != "layers" or not isinstance(diff_ids, list)
             or not all(isinstance(value, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", value) for value in diff_ids)
