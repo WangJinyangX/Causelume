@@ -1,7 +1,8 @@
 FROM robustadev/holmes:0.49.0@sha256:e17b24d30afb70d1808fd1c03a6c2520b6e91d3cabde25e88872ccedada5f7e2 AS holmes-runtime
 
 RUN apk add --no-cache --upgrade busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
-    libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 sqlite-libs=3.54.1-r1
+    libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 sqlite-libs=3.54.1-r1 \
+    krb5-libs=1.22.5-r0
 
 RUN --mount=type=bind,source=deploy/holmes/requirements.lock,target=/tmp/requirements.lock,ro \
     wget -q -O /tmp/causelume-build-pip.whl https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl && \
