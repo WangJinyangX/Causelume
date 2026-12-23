@@ -11,8 +11,8 @@ RUN python -m pip uninstall --yes pip && rm -r /usr/local/lib/python3.13/ensurep
 ENV PYTHONPATH=/opt/dependencies PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 BIND_HOST=0.0.0.0
 WORKDIR /app
 COPY --from=dependencies /opt/dependencies /opt/dependencies
-COPY agent/common.py agent/observability.py agent/investigator.py agent/checkout.py ./
-COPY LICENSE THIRD_PARTY_NOTICES.md deployment/licenses/SOURCES.md /usr/share/causelume/licenses/
+COPY agent/common.py agent/observability.py agent/investigator.py agent/checkout_evidence.py agent/checkout.py ./
+COPY LICENSE THIRD_PARTY_NOTICES.md deploy/licenses/SOURCES.md /usr/share/causelume/licenses/
 RUN cp /lib/apk/db/installed /usr/share/causelume/licenses/alpine-packages.txt \
  && python -c "import importlib.metadata as m; print('\n'.join(sorted(d.metadata['Name']+'=='+d.version for d in m.distributions(path=['/opt/dependencies']))))" > /usr/share/causelume/licenses/python-packages.txt
 LABEL org.opencontainers.image.source="https://github.com/WangJinyangX/Causelume"

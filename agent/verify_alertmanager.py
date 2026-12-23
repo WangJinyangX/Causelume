@@ -60,7 +60,7 @@ def receiver():
 
 
 def verify():
-    manifest = Path(__file__).resolve().parents[1] / "deployment/observability/alertmanager-contract.yml"
+    manifest = Path(__file__).resolve().parents[1] / "deploy/observability/alertmanager-contract.yml"
     project = "causelume-alert-test-" + uuid4().hex[:10]
     args = ["docker", "compose", "--env-file", os.devnull, "-p", project, "-f", str(manifest)]
     env = {**os.environ, "CONTRACT_ALERT_TOKEN": "contract-alert-token"}

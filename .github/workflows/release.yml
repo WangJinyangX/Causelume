@@ -42,8 +42,8 @@ jobs:
         if: inputs.candidate_run_id == ''
         run: |
           version=$(python -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
-          docker build --label org.opencontainers.image.revision=$GITHUB_SHA --label org.opencontainers.image.version=$version -t ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} .
-          docker build -f deployment/holmes/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA --label org.opencontainers.image.version=$version -t ghcr.io/wangjinyangx/causelume-holmes:$GITHUB_SHA .
+          docker build -f backend/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA --label org.opencontainers.image.version=$version -t ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} .
+          docker build -f deploy/holmes/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA --label org.opencontainers.image.version=$version -t ghcr.io/wangjinyangx/causelume-holmes:$GITHUB_SHA .
           docker build -f agent/Dockerfile --label org.opencontainers.image.revision=$GITHUB_SHA --label org.opencontainers.image.version=$version -t ghcr.io/wangjinyangx/causelume-agent:${GITHUB_SHA} .
       - name: Exercise the exact images before publishing
         if: inputs.candidate_run_id == ''

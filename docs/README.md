@@ -8,7 +8,7 @@
 |---|---|
 | 选择部署方式、核对上线条件 | [单机运维手册](operations.md) · [Linux 生产接入](production-setup.md) |
 | 迁移 H2 到 PostgreSQL、管理账号与 MFA | [账号与数据迁移](../backend/STORAGE.md) |
-| 接入指标、日志、团队告警和邮件 | [观测接入](../deployment/observability/README.md) · [多团队配置](production-setup.md#同一组织内的多团队接入) · [告警与通知](../backend/ALERTING.md) |
+| 接入指标、日志、团队告警和邮件 | [观测接入](../deploy/observability/README.md) · [多团队配置](production-setup.md#同一组织内的多团队接入) · [告警与通知](../backend/ALERTING.md) |
 | 处理工单、邀请协作、验证恢复和复盘 | [工单与复盘](../backend/INCIDENTS.md) |
 
 ## 架构与开发

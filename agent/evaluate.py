@@ -15,7 +15,8 @@ import subprocess
 import time
 
 from investigator import (COMPACT_PROMPT_VERSION, DEFAULT_MODEL, ORIGINAL_PROMPT_VERSION, PROMPT_VERSION,
-                          TEAM_PROMPT_VERSION, diagnose, freeze_checkout, read_json)
+                          TEAM_PROMPT_VERSION, diagnose, read_json)
+from checkout_evidence import freeze_checkout
 from observability import LOKI, PROM, finish_view, freeze_observations, new_view, set_log_samples, target
 from werkzeug.exceptions import HTTPException
 

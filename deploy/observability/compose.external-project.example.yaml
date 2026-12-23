@@ -1,4 +1,4 @@
-# Optional third file after compose.production.yaml and compose.observability.yaml.
+# Optional third file after deploy/compose/production.yaml and deploy/compose/observability.yaml.
 services:
   prometheus:
     networks: [telemetry, project-metrics]

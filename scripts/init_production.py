@@ -32,7 +32,7 @@ def main():
             os.close(fd)
     heartbeat=args.directory.parent/"heartbeat.env"
     if not heartbeat.exists():
-        template=Path(__file__).resolve().parents[1]/"deployment"/"systemd"/"heartbeat.env.example"
+        template=Path(__file__).resolve().parents[1]/"deploy"/"systemd"/"heartbeat.env.example"
         contents=template.read_bytes()
         fd=os.open(heartbeat,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,"wb") as output: output.write(contents)

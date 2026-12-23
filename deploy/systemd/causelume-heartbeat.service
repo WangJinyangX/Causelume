@@ -5,4 +5,4 @@ After=network-online.target docker.service
 [Service]
 Type=oneshot
 UMask=0077
-ExecStart=/bin/sh /opt/causelume/deployment/systemd/heartbeat.sh
+ExecStart=/bin/sh /opt/causelume/deploy/systemd/heartbeat.sh

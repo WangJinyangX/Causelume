@@ -24,7 +24,7 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/POSTGRES_PASSWORD
     volumes:
       - postgres:/var/lib/postgresql
-      - ./deployment/postgres/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+      - ./deploy/postgres/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
     secrets: [POSTGRES_PASSWORD, APP_DB_PASSWORD, APP_MIGRATOR_PASSWORD]
     networks: [database]
     mem_limit: 768m
@@ -110,7 +110,7 @@ services:
       HOLMES_MODEL: ${HOLMES_MODEL:-openai/gpt-6.1-sol}
       HOLMES_API_KEY_FILE: /run/secrets/HOLMES_API_KEY
     secrets: [AGENT_TOKEN, HOLMES_API_KEY]
-    volumes: [./deployment/observability/sources.json:/etc/causelume/sources.json:ro]
+    volumes: [./deploy/observability/sources.json:/etc/causelume/sources.json:ro]
     networks: [backend, query]
     mem_limit: 384m
     healthcheck:
@@ -127,7 +127,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?required}
     ports: ["80:80", "443:443"]
     volumes:
-      - ./deployment/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data
     networks: [edge]
     depends_on: [app]
@@ -137,7 +137,7 @@ services:
   query-gateway:
     <<: *runtime
     image: caddy:2.11.9-alpine@sha256:71d41fe4b1ae92a058abc87afe614178b996d8a6b96d0f4c71ae30606e5927e3
-    volumes: [./deployment/caddy/query.Caddyfile:/etc/caddy/Caddyfile:ro]
+    volumes: [./deploy/caddy/query.Caddyfile:/etc/caddy/Caddyfile:ro]
     networks: [query, telemetry]
     mem_limit: 64m
 
@@ -172,7 +172,7 @@ services:
 
   backup:
     profiles: [maintenance]
-    build: ./deployment/backup
+    build: ./deploy/backup
     environment:
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?required}
       APP_RELEASE: ${APP_RELEASE:?required}
@@ -184,9 +184,9 @@ services:
       - recovery-status:/var/lib/causelume/recovery-status
       - ./secrets:/config/secrets:ro
       - ./production.env:/config/production.env:ro
-      - ./deployment:/config/deployment:ro
-      - ./compose.production.yaml:/config/compose.production.yaml:ro
-      - ./compose.observability.yaml:/config/compose.observability.yaml:ro
+      - ./deploy:/config/deployment:ro
+      - ./deploy/compose/production.yaml:/config/compose.production.yaml:ro
+      - ./deploy/compose/observability.yaml:/config/compose.observability.yaml:ro
       - ./agent/holmes-observations.yaml:/config/agent/holmes-observations.yaml:ro
       - type: bind
         source: ./heartbeat.env
@@ -204,7 +204,7 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/POSTGRES_PASSWORD
     secrets: [POSTGRES_PASSWORD, APP_DB_PASSWORD, APP_MIGRATOR_PASSWORD]
     volumes:
-      - ./deployment/postgres/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+      - ./deploy/postgres/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
     tmpfs: ["/var/lib/postgresql:size=1G"]
     networks: [restore]
     mem_limit: 1536m
@@ -215,7 +215,7 @@ services:
 
   restore-check:
     profiles: [restore]
-    build: ./deployment/backup
+    build: ./deploy/backup
     entrypoint: ["/usr/local/bin/restore-check"]
     environment:
       RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?required}

@@ -128,6 +128,6 @@ Java 使用服务端 `AGENT_TOKEN` 认证，向 Agent 的 `POST /investigate` �
 | `causelume_investigations_failed_recent` | 最近 15 分钟内结束且状态为 FAILED 的调查数 |
 | `causelume_mail_delivery_attention{state="FAILED"}`、`{state="UNKNOWN"}` | 已确认投递失败和投递结果未知的通知数，可在通知的投递异常列表核对 |
 
-Prometheus 装载 `deployment/observability/service-alerts.yml`，监控抓取中断、HTTP 5xx、调查排队、近期调查失败、异常邮件、数据库连接池压力，以及应用工作目录所在文件系统的剩余空间。要让平台自身告警自动建单，请先登记与抓取标签一致的服务名 `causelume` 并配置负责人。
+Prometheus 装载 `deploy/observability/service-alerts.yml`，监控抓取中断、HTTP 5xx、调查排队、近期调查失败、异常邮件、数据库连接池压力，以及应用工作目录所在文件系统的剩余空间。要让平台自身告警自动建单，请先登记与抓取标签一致的服务名 `causelume` 并配置负责人。
 
 宿主机其他挂载点、PostgreSQL 数据卷和备份仓库的容量需要分别采集。备份脚本在归档与仓库校验完成后请求 `BACKUP_HEARTBEAT_URL`；按 12 小时备份周期在独立服务配置心跳过期通知，便可覆盖主机停机和漏跑。未配置机外心跳时，只能从备份记录核查最近成功时间。
