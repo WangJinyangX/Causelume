@@ -24,7 +24,7 @@
 
 ## 版本与历史验收
 
-**当前源码版本 v1.5.0** · [工程迁移说明及交付条件](release-1.5.0.md) · [正式发布状态和附件](https://github.com/WangJinyangX/Causelume/releases)
+**当前正式版本 v1.5.0** · [工程迁移及实际验收](release-1.5.0.md) · [正式版本和附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0)
 
 上一正式版本 [v1.4.0 验收记录](release-1.4.0.md) · [发布附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0) · [历史镜像摘要](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json)
 

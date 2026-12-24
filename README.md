@@ -6,7 +6,7 @@
 
 [快速开始](#快速开始) · [第一次体验](#第一次体验) · [完整故障流程](#完成一条故障流程) · [源码阅读入口](#源码阅读入口) · [文档导航](docs/README.md) · [Linux 部署](docs/production-setup.md)
 
-**当前源码版本：v1.5.0。** 正式发布状态以 [Releases](https://github.com/WangJinyangX/Causelume/releases) 为准；发布前请使用下方源码开发方式，或使用上一正式版 [v1.4.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0) 对应的部署文件。[工程迁移说明](docs/release-1.5.0.md) · [模型评测方法](docs/agent-evaluation.md)
+**当前正式版本：[v1.5.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0)。** 已验证公开附件、三种 GHCR 镜像和全新离线安装。[工程迁移及实际验收](docs/release-1.5.0.md) · [模型评测方法](docs/agent-evaluation.md)
 
 ## 控制台实景
 
@@ -75,7 +75,7 @@ docker version
 docker compose version
 ~~~
 
-以下发布镜像命令仅在 v1.5.0 正式发布后使用；发布前请参考上方对应历史 Tag 或源码开发方式。首次启动需要联网从 GHCR 拉取公开镜像，无需登录 GitHub。默认采用离线调查模式，无需模型密钥、域名或 SMTP。
+以下命令使用已正式发布的 v1.5.0。首次启动需要联网从 GHCR 拉取公开镜像，无需登录 GitHub。默认采用离线调查模式，无需模型密钥、域名或 SMTP。
 
 v1.5.0 的目标发布平台为 `linux/amd64`。Windows Docker Desktop 使用 Linux 容器，Linux x86-64 使用 Docker Engine 与 Compose。ARM64 和 macOS 不在当前宿主验收范围内。
 
@@ -108,7 +108,7 @@ docker compose up -d --no-build --wait --wait-timeout 180 app agent checkout
 | `agent`、`checkout` | `ghcr.io/wangjinyangx/causelume-agent:v1.5.0` |
 | `holmes`（可选） | `ghcr.io/wangjinyangx/causelume-holmes:v1.5.0` |
 
-正式发布时，App、Agent 和 Holmes 提供版本标签与对应的完整源码提交号标签。[Releases](https://github.com/WangJinyangX/Causelume/releases) 中对应版本的 `images.json` 记录源码提交和不可变摘要。[app Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [agent Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent)
+本版 App、Agent 和 Holmes 提供版本标签与对应的完整源码提交号标签。[Releases](https://github.com/WangJinyangX/Causelume/releases) 中对应版本的 `images.json` 记录源码提交和不可变摘要。[app Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [agent Package](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent)
 
 ### 访问与登录
 
