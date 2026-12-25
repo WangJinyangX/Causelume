@@ -4,7 +4,7 @@
 
 ## 独立部署迁移
 
-生产 Compose 会使用发布镜像内的 `/app/server.jar` 执行迁移。下面的独立运维命令从当前检出的源码根目录执行，先按 [源码开发与测试](../README.md#源码开发与测试) 构建对应版本的 JAR。`python scripts/project_version.py --jar` 根据项目版本定位版本化 JAR，不会误用构建目录中的旧版本。以下为 POSIX shell 命令。
+生产 Compose 会使用发布镜像内的 `/app/server.jar` 执行迁移。下面的独立运维命令从当前检出的源码根目录执行，先按 [源码开发与测试](../docs/development.md) 构建对应版本的 JAR。`python scripts/project_version.py --jar` 根据项目版本定位版本化 JAR，不会误用构建目录中的旧版本。以下为 POSIX shell 命令。
 
 ```sh
 java -jar "$(python scripts/project_version.py --jar)" storage migrate-pg

@@ -6,6 +6,7 @@
 
 | 目标 | 入口 |
 |---|---|
+| 本地使用、配置、升级、排错 | [本地使用指南](local-guide.md) · [手动体验](local-guide.md#手动体验) |
 | 选择部署方式、核对上线条件 | [单机运维手册](operations.md) · [Linux 生产接入](production-setup.md) |
 | 迁移 H2 到 PostgreSQL、管理账号与 MFA | [账号与数据迁移](../backend/STORAGE.md) |
 | 接入指标、日志、团队告警和邮件 | [观测接入](../deploy/observability/README.md) · [多团队配置](production-setup.md#同一组织内的多团队接入) · [告警与通知](../backend/ALERTING.md) |
@@ -15,7 +16,7 @@
 
 - 从[系统架构](../README.md#系统架构)和[源码阅读入口](../README.md#源码阅读入口)追踪工单到调查的调用链。
 - 查阅 [API 契约](../backend/API.md)、[权限与故障处理](../backend/SECURITY.md)和[前端说明](../frontend/README.md)。
-- [构建与测试](../README.md#源码开发与测试) · [参与开发](../CONTRIBUTING.md) · [私密报告安全问题](../SECURITY.md)
+- [构建与测试](development.md) · [参与开发](../CONTRIBUTING.md) · [私密报告安全问题](../SECURITY.md)
 
 ## Agent 与模型评测
 

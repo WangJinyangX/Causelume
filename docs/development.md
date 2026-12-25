@@ -1,0 +1,54 @@
+# 源码开发与测试
+
+[快速开始](../README.md#快速开始) 使用的是正式镜像；修改当前分支源码后，可选择 Docker 构建或宿主机测试。先阅读公开 [AGENTS.md](../AGENTS.md) 与[贡献指南](../CONTRIBUTING.md)。
+
+## Docker 源码构建
+
+需要 Git、Python 3.13、Docker/Compose。首次新检出先执行 `python scripts/init_env.py`；已有 `.env` 不应覆盖。为开发选择未使用的 Compose 项目名、空业务卷及可用端口（示例 `causelume-dev`），不得复用实际日常环境。从当前检出的仓库根目录执行：
+
+~~~sh
+docker compose -p causelume-dev -f compose.yaml -f deploy/compose/build.yaml up -d --build --wait --wait-timeout 180 app agent checkout
+~~~
+
+这会从当前源码构建本地 `causelume-app`、`causelume-agent` 和 `causelume-checkout` 镜像，联网下载 Java/Python 构建依赖。后续相关开发操作沿用同一 `-p` 项目名及这两个 `-f` 参数，本机有覆盖文件时再显式追加 `-f compose.override.yaml`。省略构建覆盖文件会恢复使用正式发布镜像。避免把已有日常业务卷用于开发验证。
+
+## 宿主机开发
+
+需要 Java 21、Maven、Node.js 22、Python 3.13；Docker 用于集成和恢复验证。使用独立测试环境。创建 Python 虚拟环境：
+
+~~~sh
+python -m venv .venv
+~~~
+
+Windows PowerShell 激活 `.\.venv\Scripts\Activate.ps1`；Linux/macOS 可用 `source .venv/bin/activate`。激活并确保 `java`、`node`、`mvn` 在 PATH 后，从仓库根执行：
+
+~~~sh
+python -m pip install -r agent/requirements.txt
+npm --prefix frontend ci
+cd frontend
+npx playwright install chromium
+npm run test:unit
+npm test
+cd ..
+mvn -f backend/pom.xml verify
+python -m unittest discover -s agent -p "test*.py"
+~~~
+
+可使用 `CAUSELUME_BROWSER` 指定本机 Edge/Chromium 可执行文件。前端交互及可复现真实合成截图见 [frontend/README.md](../frontend/README.md)。
+
+## 跨模块验收
+
+先完成对应 Maven 构建，再执行依赖本地 JAR 的验证命令：
+
+~~~sh
+python scripts/verify_local.py
+python scripts/verify_postgres.py
+python scripts/verify_backup.py
+python agent/verify_observability.py
+python agent/verify_alertmanager.py
+python scripts/verify_candidate.py
+~~~
+
+上述脚本覆盖 API、真实浏览器、数据库迁移、告警通知、观测取证、工具协议与备份恢复。只有 `verify_postgres.py` 支持 `--maven`，`verify_local.py` 不接受此参数。 `verify_local.py` 使用临时数据库、独立测试进程，结束后关闭；自动化验收使用合成数据、Mailpit 和离线调查，不操作真实业务或通知。
+
+完整 PR 与合并后主线 Verify 工作流另有适用检查。实际发布候选包含镜像、源码及许可和质量门禁，按 [release-1.5.0.md](release-1.5.0.md) 了解既有证据，对新版本重新核查；CI 通过不等同于实际部署。真实模型付费评测按[评测方法](agent-evaluation.md)使用单独隔离环境和授权。

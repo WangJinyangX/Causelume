@@ -2,11 +2,11 @@
 
 本地 H2/checkout 演示使用 compose.yaml；Linux 单机部署使用 deploy/compose/production.yaml、deploy/compose/observability.yaml 和 PostgreSQL。配置操作见 [接入手册](production-setup.md)，当前工程迁移及交付条件见[版本说明](release-1.5.0.md)。历史验收见 [v1.4.0 发布说明](release-1.4.0.md#验收范围与限制)。
 
-根目录 `compose.yaml` 默认拉取固定版本标签的公开 app、agent 镜像，checkout 复用 agent 镜像，可选的 Holmes 由独立补丁镜像提供。生产或升级可通过 `APP_IMAGE`、`AGENT_IMAGE` 和 `HOLMES_IMAGE` 固定目标 Release 的 `images.json` 中的不可变摘要。初始化、拉取与启动命令见 [快速开始](../README.md#快速开始)。需要验证源码改动时，显式合并 `deploy/compose/build.yaml`，见 [源码开发与测试](../README.md#源码开发与测试)。
+根目录 `compose.yaml` 默认拉取固定版本标签的公开 app、agent 镜像，checkout 复用 agent 镜像，可选的 Holmes 由独立补丁镜像提供。生产或升级可通过 `APP_IMAGE`、`AGENT_IMAGE` 和 `HOLMES_IMAGE` 固定目标 Release 的 `images.json` 中的不可变摘要。初始化、拉取与启动命令见 [快速开始](../README.md#快速开始)。需要验证源码改动时，显式合并 `deploy/compose/build.yaml`，见 [源码开发与测试](development.md)。
 
 ## 适用场景
 
-项目面向个人与企业内部团队，采用单实例部署。日常维护包括依赖更新、备份恢复演练、容量检查和模型费用核对。
+项目面向个人与企业内部团队，采用单实例部署。本地 H2 用于无需独立数据库服务的演示与开发，Linux 部署使用独立 PostgreSQL、分离迁移与运行账户及可验收的备份流程。这不是两套不兼容的业务模型，H2 历史与 PostgreSQL 通过明确的迁移脚本衔接。日常维护包括依赖更新、备份恢复演练、容量检查和模型费用核对。
 
 | 使用范围 | 部署方式与准备事项 |
 |---|---|
@@ -14,6 +14,32 @@
 | 个人少量真实项目、可接受单机中断 | 使用 Linux 单机配置，接入项目数据源并完成下面的部署检查 |
 | 同一组织内的多团队 | 配置团队成员、服务归属及告警接入。使用共享数据源时，由平台维护团队标签。上线前验证实际负载与证据范围 |
 | 独立组织、对外注册或高可用多实例 | 另行规划租户隔离、企业身份集成及多实例任务协调 |
+
+## Linux 单机架构
+
+下图描述仓库提供的生产 Compose 及观测覆盖文件的真实组件职责；并不表示已经验收任意外部生产系统。
+
+~~~mermaid
+flowchart LR
+    User[浏览器] --> Caddy[HTTPS 入口]
+    Caddy --> Java[Java 业务与权限]
+    Java --> DB[(PostgreSQL)]
+    AM[Alertmanager] -->|独立令牌| Java
+    Prom[Prometheus] --> AM
+    Alloy[Alloy 日志采集] --> Loki[Loki]
+    Java -->|授权调查| Agent[Python 调查服务]
+    Agent --> Gateway[只读查询网关]
+    Gateway --> Prom
+    Gateway --> Loki
+    Agent -. 冻结证据 .-> Holmes[可选 HolmesGPT]
+    Holmes -.-> Model[外部模型]
+    Java --> Outbox[事务通知 Outbox]
+    Outbox --> SMTP[外部 SMTP]
+    Backup[备份与恢复任务] --> DB
+    Backup --> Restic[加密异地仓库]
+~~~
+
+生产运行账户不执行 Flyway 迁移；独立迁移任务使用自己的凭据完成升级。首次接入和恢复的完整命令见 [配置说明](production-setup.md)。
 
 ## 部署检查
 
