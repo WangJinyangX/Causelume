@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib import request
 from urllib.error import URLError
 
-from project_version import candidate_jar
+from release.project_version import candidate_jar
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 import tarfile
+from tempfile import TemporaryDirectory
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 import zipfile
@@ -51,9 +52,25 @@ def main():
     parser.add_argument("--holmes-archive", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--version", required=True)
-    args = parser.parse_args()
-    root = args.output.resolve()
-    root.mkdir(parents=True, exist_ok=True)
+    package_sources(parser.parse_args())
+
+
+def package_sources(args):
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="collect-", dir=output) as folder:
+        root = Path(folder)
+        bundle, images = collect(args, root)
+        with bundle.open("rb") as source:
+            checksum = hashlib.file_digest(source, "sha256").hexdigest()
+        published = output.parent / bundle.name
+        bundle.replace(published)
+        (root / "manifest.json").replace(output / "manifest.json")
+        print(json.dumps({"bundle": str(published), "bytes": published.stat().st_size,
+                          "sha256": checksum, "images": images}), flush=True)
+
+
+def collect(args, root):
     downloads = []
 
     def fetch(url, relative, expected=None, algorithm="sha256", record=True, refresh=False):
@@ -210,7 +227,7 @@ def main():
                 target.write(original)
         downloads.append(evidence)
 
-    reviewed = ReviewedJavaLegal(Path(__file__).resolve().parents[1] / "deploy/licenses/java-original",
+    reviewed = ReviewedJavaLegal(Path(__file__).resolve().parents[2] / "deploy/licenses/java-original",
                                  reviewed_runtime, fetch, retain_java_material)
     with zipfile.ZipFile(root / "candidate.jar") as outer:
         metadata["javaPackages"] = collect_java(outer, dependencies, fetch, retain_java_material, reviewed)
@@ -218,7 +235,7 @@ def main():
     metadata["downloads"] = sorted({row["path"]: row for row in downloads}.values(), key=lambda row: row["path"])
     manifest = root / "manifest.json"
     manifest.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    bundle = root.parent / f"causelume-v{args.version}-third-party-sources.zip"
+    bundle = root / f"causelume-v{args.version}-third-party-sources.zip"
     with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_STORED) as archive:
         archive.write(manifest, "manifest.json")
         for row in metadata["downloads"]:
@@ -226,9 +243,7 @@ def main():
     with zipfile.ZipFile(bundle) as archive:
         if invalid := archive.testzip():
             raise RuntimeError("Source bundle contains a corrupt member: " + invalid)
-    with bundle.open("rb") as source:
-        checksum = hashlib.file_digest(source, "sha256").hexdigest()
-    print(json.dumps({"bundle": str(bundle), "bytes": bundle.stat().st_size, "sha256": checksum, "images": metadata["images"]}), flush=True)
+    return bundle, metadata["images"]
 
 
 if __name__ == "__main__":

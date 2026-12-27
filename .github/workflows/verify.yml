@@ -34,9 +34,9 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
-      - run: python scripts/test_project_version.py
-      - run: python scripts/test_candidate_metadata.py
-      - run: python scripts/test_java_source_materials.py
+      - run: python scripts/release/test_project_version.py
+      - run: python scripts/release/test_candidate_metadata.py
+      - run: python scripts/release/test_java_source_materials.py
       - run: mvn -B -f backend/pom.xml verify
       - uses: actions/setup-node@v7.1.0
         with:
@@ -68,11 +68,11 @@ jobs:
     # Record the previous published baseline before building the current source.
     # The release promotion separately verifies the new default version after pushing it.
     env:
-      APP_IMAGE: ghcr.io/wangjinyangx/causelume-app@sha256:e1d7b84f853ee7c5edf1e4ecd59e35b66b7d3dd2d43b7f8215972ffd5a201e91
-      AGENT_IMAGE: ghcr.io/wangjinyangx/causelume-agent@sha256:fdcad9414cef3d0c73c313468cf4a49022c4382c3ca03dd2b4eb4432bc2685f9
+      APP_IMAGE: ghcr.io/wangjinyangx/causelume-app@sha256:1b5420ba2f63f851a38012a991d481b744784ecc92562601d282852820deea0d
+      AGENT_IMAGE: ghcr.io/wangjinyangx/causelume-agent@sha256:4532e97018393ab0f0e9733a76388f89e56ff7b8b95482b417e783ee346bfa6e
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: python scripts/test_image_identity.py
+      - run: python scripts/release/test_image_identity.py
       - run: python scripts/init_env.py
       - run: docker compose --profile holmes config --quiet
       - name: Pull previous published baseline images
@@ -117,7 +117,7 @@ jobs:
       - name: Record source verification scan evidence only
         id: source_scan_metadata
         if: steps.source_scan.outcome == 'success'
-        run: python scripts/candidate_metadata.py verify-source-scan --directory /tmp/image-scan --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+        run: python scripts/release/candidate_metadata.py verify-source-scan --directory /tmp/image-scan --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - uses: actions/upload-artifact@v7.0.2
         if: always() && steps.source_scan_metadata.outcome == 'success'
         with:
@@ -166,7 +166,22 @@ jobs:
       - run: "python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt"
       - run: python agent/verify_observability.py
       - run: python agent/verify_alertmanager.py
-      - run: docker compose --project-directory . --env-file deploy/compose/production.env.example -f deploy/compose/production.yaml -f deploy/compose/observability.yaml --profile maintenance --profile restore config --quiet
+      - name: Check production configuration and Holmes backup mounts
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          services = json.loads(subprocess.check_output([
+              "docker", "compose", "--project-directory", ".", "--env-file", "deploy/compose/production.env.example",
+              "-f", "deploy/compose/production.yaml", "-f", "deploy/compose/observability.yaml",
+              "--profile", "maintenance", "--profile", "restore", "--profile", "holmes", "config", "--format", "json",
+          ]))["services"]
+          def source(service, target):
+              mount, = [m for m in services[service]["volumes"] if m["target"] == target]
+              assert mount["type"] == "bind" and mount["read_only"], target
+              return mount["source"]
+          for config, filename in [("config", "holmes-observations"), ("models", "holmes-models")]:
+              assert source("holmes", f"/etc/causelume/{config}.yaml") == source("backup", f"/config/agent/{filename}.yaml")
+          PY
 
   security:
     runs-on: ubuntu-latest

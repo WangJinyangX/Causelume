@@ -1,3 +1,7 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 from check_npm_audit import check
@@ -15,8 +19,8 @@ class AuditTest(unittest.TestCase):
     def test_clean(self):
         check(self.report)
 
-    def test_low_and_moderate_are_blocking(self):
-        for level in ("low", "moderate"):
+    def test_all_severities_are_blocking(self):
+        for level in ("info", "low", "moderate", "high", "critical"):
             with self.subTest(level=level):
                 self.counts.update(total=1, **{level: 1})
                 self.report["vulnerabilities"] = {"example": {"severity": level}}
@@ -36,6 +40,19 @@ class AuditTest(unittest.TestCase):
         self.report["vulnerabilities"]["example"] = {"severity": "high"}
         with self.assertRaises(ValueError):
             check(self.report)
+
+    def test_cli_distinguishes_service_error_malformed_and_clean(self):
+        for raw, status, message in (
+            (json.dumps({"error": {"code": "E503"}}), 1, "No audit result"),
+            ("not json", 1, "rejected"),
+            ("{}", 1, "rejected"),
+            (json.dumps(self.report), 0, ""),
+        ):
+            with self.subTest(raw=raw):
+                result = subprocess.run([sys.executable, Path(__file__).with_name("check_npm_audit.py")],
+                                        input=raw, capture_output=True, text=True)
+                self.assertEqual(result.returncode, status)
+                self.assertIn(message, result.stderr)
 
 
 if __name__ == "__main__":

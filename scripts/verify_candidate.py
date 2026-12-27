@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 from uuid import uuid4
 
 from e2e import Client
-from project_version import candidate_jar
+from release.project_version import candidate_jar
 from verify_postgres import POSTGRES_IMAGE
 from verify_teams import exercise as exercise_teams
 
