@@ -28,7 +28,10 @@ def verify():
         command = ["docker", "compose", "--env-file", os.devnull, "-p", project, "-f", str(STACK / "contract-compose.yml")]
 
         def compose(*args):
-            return subprocess.check_output([*command, *args], env=env, text=True, timeout=600).strip()
+            result = subprocess.run([*command, *args], env=env, text=True, timeout=600,
+                                    check=True, stdout=subprocess.PIPE if args[0] == "port" else None)
+            if result.stdout is not None:
+                return result.stdout.strip()
 
         def origin(service, port):
             return "http://" + compose("port", service, str(port))
@@ -97,7 +100,7 @@ def verify():
                         raise AssertionError((case["case"], snapshot))
                     time.sleep(0.6)
         finally:
-            compose("down", "--volumes", "--remove-orphans")
+            compose("down", "--volumes", "--remove-orphans", "--rmi", "local")
     print(f"Evaluated six scenarios in {time.monotonic() - started:.1f}s including stack startup and teardown")
 
 
