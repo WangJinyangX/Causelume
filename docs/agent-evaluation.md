@@ -23,7 +23,7 @@
 从 Git 检出的源码根目录使用 Python 3.13，建议在虚拟环境安装依赖。运行清单会记录 Git 提交和源文件摘要。使用新的输出目录，并将评测文件排除在 Git 提交之外。
 
 ```sh
-python -m pip install -r agent/requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt
 python agent/evaluate.py run --model offline --output .local/evaluation
 python agent/evaluate.py report --output .local/evaluation
 ```

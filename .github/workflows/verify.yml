@@ -41,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 22
-      - run: python -m pip install -r agent/requirements.txt
+      - run: "python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt"
       - run: npm ci && npx playwright install --with-deps chromium
         working-directory: frontend
       - run: python scripts/verify_local.py
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -r agent/requirements.txt
+      - run: "python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt"
       - run: python -m unittest discover -s agent -p 'test*.py'
       - run: python agent/evaluate.py run --output "$RUNNER_TEMP/diagnosis-offline"
       - name: Verify Holmes tools without provider access
@@ -93,6 +93,16 @@ jobs:
       - name: Build and start source images
         run: docker compose -f compose.yaml -f deploy/compose/build.yaml up -d --build --wait --wait-timeout 180 app agent checkout
       - run: python scripts/e2e.py --env-file .env
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Compare Ubuntu and Alpine Agent distributions
+        shell: bash
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: --target "$RUNNER_TEMP/agent-deps" -r agent/requirements.txt
+          python -m pip list --path "$RUNNER_TEMP/agent-deps" --format freeze | LC_ALL=C sort > "$RUNNER_TEMP/ubuntu.txt"
+          docker run --rm --network none causelume-agent cat /usr/share/causelume/licenses/python-packages.txt | LC_ALL=C sort > "$RUNNER_TEMP/alpine.txt"
+          diff -u "$RUNNER_TEMP/ubuntu.txt" "$RUNNER_TEMP/alpine.txt"
       - name: Scan candidate images
         id: source_scan
         run: |
@@ -137,7 +147,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci && npx playwright install --with-deps chromium
         working-directory: frontend
-      - run: python -m pip install -r agent/requirements.txt
+      - run: "python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt"
       - run: python scripts/test_candidate_ready.py
       - run: python scripts/verify_candidate.py --browser
       - run: python scripts/verify_candidate.py --v9-recovery
@@ -153,7 +163,7 @@ jobs:
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -r agent/requirements.txt
+      - run: "python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt"
       - run: python agent/verify_observability.py
       - run: python agent/verify_alertmanager.py
       - run: docker compose --project-directory . --env-file production.env.example -f deploy/compose/production.yaml -f deploy/compose/observability.yaml --profile maintenance --profile restore config --quiet
@@ -175,6 +185,6 @@ jobs:
         shell: bash
         run: npm audit --json --audit-level=info | python ../scripts/check_npm_audit.py
         working-directory: frontend
-      - run: python -m pip install pip-audit && pip-audit -r agent/requirements.txt
+      - run: python -m pip install pip-audit && pip-audit --require-hashes -r agent/requirements.txt
       - name: Check repository secrets
         run: docker run --rm -v "$PWD:/source:ro" aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb fs --scanners secret --offline-scan --exit-code 1 /source

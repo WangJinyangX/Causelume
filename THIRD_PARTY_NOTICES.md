@@ -35,7 +35,7 @@
 
 ## Python 与前端测试依赖
 
-Agent 使用 Flask 3.1.3（BSD-3-Clause）及 waitress 3.0.2（ZPL-2.1）。Flask 的安装依赖 Werkzeug、Jinja2、MarkupSafe、itsdangerous、Click、Blinker（BSD 系列或 MIT）；以安装版本的 `.dist-info` 中许可证为准。锁定的直接依赖见 [requirements.txt](agent/requirements.txt)。
+Agent 使用 Flask 3.1.3（BSD-3-Clause）及 waitress 3.0.2（ZPL-2.1）。Flask 的安装依赖 Werkzeug、Jinja2、MarkupSafe、itsdangerous、Click、Blinker（BSD 系列或 MIT）；以安装版本的 `.dist-info` 中许可证为准。直接与传递依赖的版本及 wheel SHA-256 见 [requirements.txt](agent/requirements.txt)。
 
 前端运行时不依赖 npm 包。开发测试使用 Playwright 1.65.0（Apache-2.0），版本见 [package-lock.json](frontend/package-lock.json)；其 LICENSE、NOTICE 与 ThirdPartyNotices 随 npm 包保留。浏览器由执行者安装，不包含在源码附件中。
 
