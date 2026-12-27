@@ -200,17 +200,19 @@ def all_rows(output):
     return sorted(rows.values(), key=lambda row: row["id"])
 
 
+def review_subject(row, case):
+    return {"id": digest(row["id"])[:12], "case": row["case"],
+            "rubric": {key: case[key] for key in RUBRIC},
+            "answer": {key: row["result"][key] for key in ("possibleCause", "uncertainty", "recommendation")}}
+
+
 def review(args):
     cases = {case["id"]: case for case in read(CASES)}
     rows = []
     for row in all_rows(args.output):
         if row["status"] != "completed":
             continue
-        case = cases[row["case"]]
-        result = row["result"]
-        rows.append({"id": digest(row["id"])[:12], "case": row["case"],
-                     "rubric": {key: case[key] for key in RUBRIC},
-                     "answer": {key: result[key] for key in ("possibleCause", "uncertainty", "recommendation")},
+        rows.append({**review_subject(row, cases[row["case"]]),
                      "score": {key: None for key in (*RUBRIC, "severe")}, "reason": ""})
     random.Random(2048).shuffle(rows)
     if args.file.exists():
@@ -220,12 +222,19 @@ def review(args):
 
 def report(args):
     cases = {case["id"]: case for case in read(CASES)}
-    reviews = {entry["id"]: entry for entry in read(args.file)} if args.file else {}
+    reviews = {}
+    for entry in read(args.file) if args.file else ():
+        if entry["id"] in reviews:
+            raise SystemExit(f"Duplicate review ID: {entry['id']}")
+        reviews[entry["id"]] = entry
     rows = all_rows(args.output)
     groups = {}
     for row in rows:
         if row["status"] == "completed":
-            graded = reviews.get(digest(row["id"])[:12], {})
+            subject = review_subject(row, cases[row["case"]])
+            graded = reviews.pop(subject["id"], {})
+            if graded and any(graded.get(key) != value for key, value in subject.items()):
+                raise SystemExit(f"Review does not match current answer or rubric: {subject['id']}")
             scores = graded.get("score", {})
             if all(type(scores.get(key)) is bool for key in (*RUBRIC, "severe")) and graded.get("reason", "").strip():
                 row["review"] = {"score": scores, "reason": graded["reason"]}
@@ -233,6 +242,8 @@ def report(args):
         elif row["status"] != "policy":
             row["passed"] = False
         groups.setdefault(row["group"], []).append(row)
+    if reviews:
+        raise SystemExit("Review does not match a completed evaluation")
 
     lines = ["# 冻结证据评测", "", f"标准费率快照日期 {PRICE_DATE}。费用估算按总输入与输出令牌计价，未计缓存折扣和写入费用。", "",
              "| 分组 | 通过用例 | 通过/计划次 | 未评分 | 严重失败 | 策略检查 | 输入/输出 token | 用量覆盖 | 耗时 P50/P95 (秒) | 工具/重复 | 标准费用估算 | 每次通过估算 |",
