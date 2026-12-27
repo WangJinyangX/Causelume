@@ -1,10 +1,10 @@
 # Causelume · AI 辅助故障诊断与事件协作平台
 
-让运维人员从一次告警追踪到可解释的诊断、恢复验证与复盘。Causelume 面向个人开发者及同一组织内的小型技术团队，以工单协作和只读证据调查为核心：Agent 提供有依据的分析，值班人员负责最终判断与处理。
+结算接口返回 503 时，值班人员可以在一张工单里核对告警、查看故障当时的指标和日志，并记录恢复到 200 的依据。Causelume 面向个人开发者和小型技术团队。Agent 只读分析冻结的证据，负责人决定如何恢复、何时关单。
 
 [![Verify](https://github.com/WangJinyangX/Causelume/actions/workflows/verify.yml/badge.svg)](https://github.com/WangJinyangX/Causelume/actions/workflows/verify.yml)
 
-**正式版本 [v1.5.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0)** · Packages：[App](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [Agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · [Holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes)
+**[v1.5.1](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1)** · [App](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [Agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · [Holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes)
 
 [快速开始](#快速开始) · [一次 503 故障调查](#完成一条故障流程) · [系统架构](#系统架构) · [文档导航](docs/README.md) · [Linux 部署](docs/production-setup.md)
 
@@ -41,13 +41,13 @@
 
 ## 快速开始
 
-推荐从正式版本 [v1.5.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0) 开始。需要 Git、Python 3.13、Docker Engine 或 [Docker Desktop](https://docs.docker.com/compose/install/) 与 Compose；目标镜像平台为 Linux/amd64。无需安装 Java、Maven、Node.js，也无需模型密钥。首次运行需要联网匿名获取公开镜像。本示例使用独立 Compose 项目名 `causelume-demo` 和新业务卷；确认名称未被使用、默认端口未占用。已存在同名环境或旧数据时选择另一个未使用的项目名，不要覆盖日常环境。
+推荐从正式版本 [v1.5.1](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1) 开始。需要 Git、Python 3.13、Docker Engine 或 [Docker Desktop](https://docs.docker.com/compose/install/) 与 Compose；目标镜像平台为 Linux/amd64。无需安装 Java、Maven、Node.js，也无需模型密钥。首次运行需要联网匿名获取公开镜像。本示例使用独立 Compose 项目名 `causelume-demo` 和新业务卷；确认名称未被使用、默认端口未占用。已存在同名环境或旧数据时选择另一个未使用的项目名，不要覆盖日常环境。
 
 从合适的新检出位置使用 POSIX shell 或 Windows Git Bash 执行。PowerShell 请跳过 `set -e` 并逐条执行后续命令，前一条失败时先停止排查。
 
 ~~~sh
 set -e
-git clone --branch v1.5.0 --depth 1 https://github.com/WangJinyangX/Causelume.git
+git clone --branch v1.5.1 --depth 1 https://github.com/WangJinyangX/Causelume.git
 cd Causelume
 python scripts/init_env.py
 docker compose -p causelume-demo pull app agent checkout
@@ -76,7 +76,7 @@ python scripts/e2e.py --env-file .env --expect-mode offline
 
 1. checkout 实际返回 HTTP 503，脚本生成指标与日志、录入告警并建立工单。
 2. 管理员分派工单，operator 开始处理。调查采集并冻结本次证据，分析其可能原因及限制。
-3. 解除示例故障，再次请求实测 HTTP 200；负责人写入恢复依据并关闭工单、补充复盘。
+3. 脚本代行负责人操作，解除示例故障，再次请求实测 HTTP 200，写入恢复依据并关闭工单、补充复盘。
 
 终端输出 `Passed: ... offline investigation; HTTP 503 -> 200` 时，可在「事件与工单」和「Agent 调查」查看此次结果。此流程验证真实本地 HTTP 和应用业务，而非浏览器模拟样例。想逐步操作或试用普通请求，请看[手动体验](docs/local-guide.md#手动体验)。
 
@@ -108,15 +108,15 @@ flowchart LR
 
 ## 发布与验收
 
-**正式 v1.5.0**：实际匿名获取五个正式附件及三种公开镜像，新隔离环境通过离线 503→200 业务验收；此前候选使用 GPT-6.1 Sol 的 12 案真实模型评测 36/36，通过独立等效核查后按适用范围复用，最终镜像没有再次执行这些付费调用。原日常 H2 升级、隔离恢复及 12 月 24 日两轮直接启停亦有实际验收记录。
+v1.5.1 修复维护窗口内的通知竞态，补齐本队管理员的工单操作，并让诊断评分绑定到实际答案。启用 Holmes 的站点应核对模型清单是否随配置一起备份。
 
-[详细 v1.5.0 验收与限制](docs/release-1.5.0.md) · [评测方法](docs/agent-evaluation.md) · [Release 与源码校验](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0)
+[v1.5.1 变更与升级](docs/release-1.5.1.md) · [评测方法](docs/agent-evaluation.md) · [Release 与源码校验](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1)
 
 | Compose 服务 | 公开镜像及版本 |
 | --- | --- |
-| `app` | [causelume-app](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · `v1.5.0` |
-| `agent`、`checkout` | [causelume-agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · `v1.5.0` |
-| `holmes`（可选） | [causelume-holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes) · `v1.5.0` |
+| `app` | [causelume-app](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · `v1.5.1` |
+| `agent`、`checkout` | [causelume-agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · `v1.5.1` |
+| `holmes`（可选） | [causelume-holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes) · `v1.5.1` |
 
 镜像均位于 `ghcr.io/wangjinyangx/`，版本对应的完整源码提交和不可变摘要见该 Release 的 `images.json`。
 

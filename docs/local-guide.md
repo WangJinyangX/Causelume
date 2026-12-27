@@ -1,6 +1,6 @@
 # 本地使用与部署配置
 
-从 [快速开始](../README.md#快速开始) 获取正式 v1.5.0，使用 Git、Python 3.13、Docker 与 Compose，目标平台为 Linux/amd64。Windows Docker Desktop 使用 Linux 容器，Linux x86-64 使用 Docker Engine；ARM64 和 macOS 不是本次实际宿主验收范围。本地离线示例无需域名、SMTP 或模型密钥。
+从 [快速开始](../README.md#快速开始) 获取正式 v1.5.1，使用 Git、Python 3.13、Docker 与 Compose，目标平台为 Linux/amd64。Windows Docker Desktop 使用 Linux 容器，Linux x86-64 使用 Docker Engine；ARM64 和 macOS 不是本次实际宿主验收范围。本地离线示例无需域名、SMTP 或模型密钥。
 
 首次启动前可用 `git --version`、`python --version`、`docker version`、`docker compose version` 确认工具可用。
 
@@ -21,11 +21,11 @@
 
 已有 `.env` 时跳过初始化；脚本不会覆盖现有配置。升级前备份数据库并在副本上验证迁移。使用与原部署相同的 Compose 项目名、实际业务卷与必要覆盖文件。更新经验证的镜像后重新创建容器。业务数据库中原有账户仍然有效。
 
-默认 `compose.yaml` 绑定 v1.5.0 正式镜像。可在本机 `.env` 设置 `APP_IMAGE`、`AGENT_IMAGE`、`HOLMES_IMAGE` 为对应 Release 的不可变摘要，仓库前缀使用 `ghcr.io/wangjinyangx/`，保留镜像名和 `@sha256:` 后的完整摘要。需与同一版的源代码、工具 YAML 和 Compose 文件一起使用。
+默认 `compose.yaml` 绑定 v1.5.1 正式镜像。可在本机 `.env` 设置 `APP_IMAGE`、`AGENT_IMAGE`、`HOLMES_IMAGE` 为对应 Release 的不可变摘要，仓库前缀使用 `ghcr.io/wangjinyangx/`，保留镜像名和 `@sha256:` 后的完整摘要。需与同一版的源代码、工具 YAML 和 Compose 文件一起使用。
 
 本机配置可写入 Git 忽略的 `compose.override.yaml`；默认 Compose 自动合并，使用 `-f` 时显式列出所有需要的覆盖文件。已有部署的每条命令沿用完整原 `-p` 项目名或已明确配置的默认名；本地文档的示例均使用独立 `causelume-demo`，不得与原日常环境共用。停止后不删除业务卷。仅在恢复原已创建完整组、并确认对应配置仍有效时，使用相同参数的 `docker compose start`。若首次安装、配置或镜像变化则使用 [快速开始](../README.md#快速开始) 或适用升级命令。不同部署的项目名、卷、配置保持一致，避免将新建空数据库误当作恢复。
 
-[账号与数据迁移](../backend/STORAGE.md) · [运维手册](operations.md) · [正式版本验收与限制](release-1.5.0.md)
+[账号与数据迁移](../backend/STORAGE.md) · [运维手册](operations.md) · [正式版本验收与限制](release-1.5.1.md)
 
 ## 可选真实模型
 

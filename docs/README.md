@@ -25,9 +25,11 @@
 
 ## 版本与历史验收
 
-**当前正式版本 v1.5.0** · [工程迁移及实际验收](release-1.5.0.md) · [正式版本和附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0)
+**版本 v1.5.1** · [变更与升级](release-1.5.1.md) · [正式版本和附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1)
 
-上一正式版本 [v1.4.0 验收记录](release-1.4.0.md) · [发布附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0) · [历史镜像摘要](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json)
+[v1.5.0 验收记录](https://github.com/WangJinyangX/Causelume/blob/7483f9809e34e579a6cb9a5fe754c041314dadfd/docs/release-1.5.0.md) · [v1.5.0 附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0)
+
+[v1.4.0 验收记录](https://github.com/WangJinyangX/Causelume/blob/7483f9809e34e579a6cb9a5fe754c041314dadfd/docs/release-1.4.0.md) · [发布附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.4.0) · [历史镜像摘要](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json)
 
 维护者可查看[两阶段镜像工作流](https://github.com/WangJinyangX/Causelume/actions/workflows/release.yml)。历史记录中的命令、模型分数和部署条件仅适用于对应版本。
 
