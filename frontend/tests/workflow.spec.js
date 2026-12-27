@@ -141,7 +141,25 @@ test("绑定期间会话失效清除密钥，登录时可补验证码", async ({
   await expect(page.getByText("ONLYFORFIRSTUSER")).toHaveCount(0);
 });
 
-test("关闭工单仅负责人显示导出与重开，禁止调整优先级", async ({ page }) => {
+test("本队管理员可调优先级和重开工单，不能代负责人导出或新增改进", async ({ page }) => {
+  let status = "PROCESSING";
+  await serve(page, path => {
+    if (path === "/me") return { body: { id: 12, username: "manager", role: "OPERATOR" } };
+    if (path === "/teams") return { body: [{ id: 1, name: "默认团队", teamRole: "MANAGER" }] };
+    if (path === "/tickets/7") return { body: { ...ticket, teamId: 1, assigneeId: 20, status } };
+  });
+  await page.goto("/#tickets/7");
+  await page.getByText("更多操作", { exact: true }).click();
+  await expect(button(page, "优先级")).toBeVisible();
+  await expect(page.locator("[data-op=reopen]")).toHaveCount(0);
+  status = "CLOSED";
+  await page.reload();
+  await page.getByText("更多操作", { exact: true }).click();
+  await expect(button(page, "重新打开")).toBeVisible();
+  await expect(page.locator("[data-op=priority], [data-op=export], [data-op=improvement]")).toHaveCount(0);
+});
+
+test("普通成员仅作为负责人时可导出和重开，关闭后禁止调整优先级", async ({ page }) => {
   let assigneeId = 20;
   await serve(page, path => {
     if (path === "/me") return { body: { id: 12, username: "oncall", role: "OPERATOR" } };

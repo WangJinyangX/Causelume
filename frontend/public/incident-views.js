@@ -128,10 +128,12 @@ function ticketActions(t, { actorId, admin, managesTicket, invites }, related) {
     more += button("collabNote", "添加协作留言");
     if (owner) more += button("invite", "邀请跨团队协作");
   }
-  if (admin || owner) {
+  if (manager || owner) {
     if (next) more += button("priority", "优先级");
-    more += button("improvement", "改进事项");
     if (t.status === "CLOSED") more += button("reopen", "重新打开");
+  }
+  if (admin || owner) {
+    more += button("improvement", "改进事项");
     more += button("export", "导出复盘");
   }
   return (investigateFirst ? investigate + advance : advance + investigate) +
