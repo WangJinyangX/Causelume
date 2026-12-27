@@ -149,6 +149,7 @@ jobs:
         working-directory: frontend
       - run: "python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt"
       - run: python scripts/test_candidate_ready.py
+      - run: python scripts/test_acceptance.py
       - run: python scripts/verify_candidate.py --browser
       - run: python scripts/verify_candidate.py --v9-recovery
       - run: python scripts/verify_v9_h2.py
