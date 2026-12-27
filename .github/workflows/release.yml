@@ -36,13 +36,13 @@ jobs:
         working-directory: frontend
       - name: Verify project version and candidate metadata contracts
         run: |
-          python scripts/test_project_version.py
-          python scripts/test_candidate_metadata.py
-          python scripts/test_java_source_materials.py
+          python scripts/release/test_project_version.py
+          python scripts/release/test_candidate_metadata.py
+          python scripts/release/test_java_source_materials.py
       - name: Initialize offline acceptance configuration
         run: python scripts/init_env.py
       - name: Verify image content identity parsing
-        run: python scripts/test_image_identity.py
+        run: python scripts/release/test_image_identity.py
       - name: Build release images
         if: inputs.candidate_run_id == ''
         run: |
@@ -92,19 +92,19 @@ jobs:
           exit "$failed"
       - name: Diagnose failed scans without exporting raw findings
         if: failure() && inputs.candidate_run_id == '' && steps.scan_release.outcome == 'failure'
-        run: python scripts/candidate_metadata.py diagnose-failed-scan --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+        run: python scripts/release/candidate_metadata.py diagnose-failed-scan --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Record minimal candidate scan evidence
         id: scan_metadata
         if: inputs.candidate_run_id == '' && steps.scan_release.outcome == 'success'
-        run: python scripts/candidate_metadata.py create --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+        run: python scripts/release/candidate_metadata.py create --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
       - name: Collect corresponding sources and candidate checksums
         id: source_materials
         if: inputs.candidate_run_id == ''
         run: |
           version=$(python -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
-          python scripts/collect_image_sources.py --app ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} --agent ghcr.io/wangjinyangx/causelume-agent:${GITHUB_SHA} --holmes ghcr.io/wangjinyangx/causelume-holmes:${GITHUB_SHA} --holmes-archive /tmp/holmes.tar --app-archive /tmp/app.tar --agent-archive /tmp/agent.tar --version "$version" --output /tmp/sources
+          python scripts/release/collect_image_sources.py --app ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} --agent ghcr.io/wangjinyangx/causelume-agent:${GITHUB_SHA} --holmes ghcr.io/wangjinyangx/causelume-holmes:${GITHUB_SHA} --holmes-archive /tmp/holmes.tar --app-archive /tmp/app.tar --agent-archive /tmp/agent.tar --version "$version" --output /tmp/sources
           cp /tmp/sources/manifest.json /tmp/source-manifest.json
-          python scripts/candidate_metadata.py verify --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+          python scripts/release/candidate_metadata.py verify --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           printf '%s\n' "$GITHUB_SHA" > /tmp/commit.txt
           cd /tmp
           bundle="causelume-v${version}-third-party-sources.zip"
@@ -163,7 +163,7 @@ jobs:
           cd candidate
           sha256sum -c candidate-SHA256SUMS
           test "$(cat commit.txt)" = "$GITHUB_SHA"
-          python ../scripts/candidate_metadata.py verify --directory . --source "$GITHUB_SHA" --run-id "$CANDIDATE_RUN"
+          python ../scripts/release/candidate_metadata.py verify --directory . --source "$GITHUB_SHA" --run-id "$CANDIDATE_RUN"
           docker load -i app.tar
           docker load -i agent.tar
           docker load -i holmes.tar
@@ -173,7 +173,7 @@ jobs:
           python - <<'PY'
           import json, os, sys
           from pathlib import Path
-          sys.path.insert(0, str(Path('../scripts').resolve()))
+          sys.path.insert(0, str(Path('../scripts/release').resolve()))
           from image_identity import archive_identity
           manifest = json.load(open('source-manifest.json'))
           assert manifest['version'] == json.load(open('../frontend/package.json'))['version'], 'Candidate version mismatch'
@@ -205,7 +205,7 @@ jobs:
               fi
               docker pull "$target"
               docker save "$target" -o /tmp/published-${image}-${alias}.tar
-              python scripts/image_identity.py /tmp/published-${image}-${alias}.tar "$target" --expected-manifest candidate/source-manifest.json --component "$image" > ${image}-${alias}-content.json
+              python scripts/release/image_identity.py /tmp/published-${image}-${alias}.tar "$target" --expected-manifest candidate/source-manifest.json --component "$image" > ${image}-${alias}-content.json
               docker buildx imagetools inspect "$target" --format '{{json .Manifest}}' > /tmp/${image}-${alias}-manifest.json
             done
           done

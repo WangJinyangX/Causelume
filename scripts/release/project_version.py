@@ -6,7 +6,7 @@ import re
 import xml.etree.ElementTree as ET
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MAVEN = {"m": "http://maven.apache.org/POM/4.0.0"}
 
 

@@ -348,7 +348,7 @@ class ReviewedJavaLegalTest(unittest.TestCase):
 
     def test_actual_catalog_original_files_and_build_context_contract(self):
         fixture = MavenFixture()
-        root = Path(__file__).resolve().parents[1]
+        root = Path(__file__).resolve().parents[2]
         source = root / "deploy/licenses/java-original"
         reviewed = ReviewedJavaLegal(source, source, fixture.fetch, fixture.retain)
         self.assertEqual(len(reviewed.artifacts), 15)

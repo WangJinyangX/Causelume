@@ -14,6 +14,8 @@
 - Frontend uses ES modules and the backend's API contracts. Keep user/session state isolated and accessible; tests must use synthetic data.
 - Keep component-specific Dockerfiles with their source, and deployment overlays/configuration under `deploy/`. Update related consumers, test fixtures, CI, deployment and recovery guidance when moving files.
 
+- Keep release metadata, image identity, source collection and their tests in `scripts/release/`. The operational rollout command `scripts/release.sh` runs against an existing deployment.
+
 ## Validation and delivery
 
 - Backend: `mvn -f backend/pom.xml verify`; Agent: `python -m unittest discover -s agent -p "test*.py"`; frontend: `npm --prefix frontend run test:unit` and `npm --prefix frontend test`. Run impacted contract, deployment and recovery checks from the documented entry points in isolated environments. Do not use the daily database or real production notifications for tests.

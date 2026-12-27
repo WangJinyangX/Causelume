@@ -70,9 +70,11 @@ the archive RepoTags select the intended image:
 docker save <APP_IMAGE> -o app.tar
 docker save <AGENT_IMAGE> -o agent.tar
 docker save <HOLMES_IMAGE> -o holmes.tar
-python scripts/collect_image_sources.py --app <APP_IMAGE> --agent <AGENT_IMAGE> \
+python scripts/release/collect_image_sources.py --app <APP_IMAGE> --agent <AGENT_IMAGE> \
   --holmes <HOLMES_IMAGE> --app-archive app.tar --agent-archive agent.tar --holmes-archive holmes.tar --version <VERSION> --output <LOCAL_OUTPUT_DIRECTORY>
 ```
+
+Use a dedicated output directory. The collector retains only `manifest.json` there and the versioned ZIP beside the directory. Each invocation stages downloads and extracted files in a fresh `collect-*` subdirectory and releases it on success or exception. After a hard kill, confirm no collector uses the interrupted directory before retiring it. Keep the original image archives until promotion has been verified.
 
 Source collection must complete before publishing the images. The current Holmes image removes the unused `argocd`, `helm`, and `kubectl` executables before copying its runtime filesystem into the final image. The release workflow verifies these CLIs are absent. A missing exact version or checksum mismatch is a release failure; do not publish a partial bundle. The candidate scan receipt records only exact image identity, report hashes and aggregate clean findings from the three container-image archive scans. Raw reports (including the previous published-image scan and source-build scans in Verify) remain in the CI runner; Verify records a separate two-image verification-only receipt after its successful source scans. Neither receipt alone is legal, business or release acceptance.
 This source collection does not make the Causelume application subject to the

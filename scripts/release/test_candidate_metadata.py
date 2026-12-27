@@ -6,6 +6,10 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from collect_image_sources import package_sources
 
 from candidate_metadata import (COMPONENTS, FINDINGS, LABEL_PREFIX, PREFIX, SOURCE_URL, create_receipt,
                                 create_verification_receipt, failure_diagnostics, release_labels, scan_summary, verify_receipt)
@@ -169,6 +173,38 @@ class CandidateMetadataTest(unittest.TestCase):
         for field in self.labels:
             with self.subTest(field=field), self.assertRaises(ValueError):
                 release_labels({**self.labels, field: "other"}, VERSION, PREFIX + "app:" + SOURCE)
+
+
+class SourceWorkspaceTest(unittest.TestCase):
+    def test_interrupted_collection_does_not_seed_the_next_bundle(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            output = base / "sources"
+            output.mkdir()
+            original = output / "existing"
+            original.write_bytes(b"keep")
+            args = SimpleNamespace(output=output)
+
+            def interrupted(args, root):
+                (root / "candidate.jar").write_bytes(b"partial")
+                raise KeyboardInterrupt
+
+            def successful(args, root):
+                self.assertEqual(list(root.iterdir()), [])
+                (root / "candidate.jar").write_bytes(b"temporary")
+                (root / "manifest.json").write_bytes(b"{}")
+                bundle = root / "sources.zip"
+                bundle.write_bytes(b"bundle")
+                return bundle, {}
+
+            with patch("collect_image_sources.collect", interrupted), self.assertRaises(KeyboardInterrupt):
+                package_sources(args)
+            self.assertEqual(list(output.iterdir()), [original])
+            with patch("collect_image_sources.collect", successful):
+                package_sources(args)
+            self.assertEqual(set(output.iterdir()), {original, output / "manifest.json"})
+            self.assertEqual(original.read_bytes(), b"keep")
+            self.assertEqual((base / "sources.zip").read_bytes(), b"bundle")
 
 
 if __name__ == "__main__":
