@@ -35,6 +35,19 @@ class Client:
             return json.loads(raw) if raw else None
 
 
+def check_investigation(task, mode):
+    assert task["status"] == "SUCCEEDED", task["status"]
+    assert task["mode"] == mode, task["mode"]
+    result = task["result"]
+    sources = {e["source"] for e in result["evidence"]}
+    assert {"checkout:/metrics", "checkout:/logs"} <= sources, sources
+    if mode == "holmes":
+        assert result["modelExecution"] == "called", result["modelExecution"]
+        assert {"holmes:frozen_metrics", "holmes:frozen_logs"} <= sources, sources
+    else:
+        assert result["modelExecution"] == "offline", result["modelExecution"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--expect-mode", choices=["offline", "holmes"], default="offline")
@@ -54,6 +67,9 @@ def main():
     api, checkout = Client(args.app), Client(args.checkout)
     token = credentials["DEMO_CONTROL_TOKEN"]
     api.call("/api/login", {"username": "admin", "password": credentials["APP_ADMIN_PASSWORD"]})
+    mode = api.call("/api/budget")["mode"]
+    if mode != args.expect_mode:
+        parser.error(f"Running AGENT_MODE={mode}, expected {args.expect_mode}. No fault injected.")
     services = api.call("/api/services")
     service = next(s for s in services if s["name"] == "checkout")
     operator = next(u for u in api.call("/api/users") if u["username"] == "operator")
@@ -86,10 +102,7 @@ def main():
         while task["status"] in ("PENDING", "QUEUED", "RUNNING") and time.monotonic() < deadline:
             time.sleep(.5)
             task = api.call(f"/api/tasks/{task['id']}")
-        assert task["status"] == "SUCCEEDED", (task["status"], task.get("error"))
-        assert task["mode"] == args.expect_mode, task["mode"]
-        evidence = task["result"]["evidence"]
-        assert {e["source"] for e in evidence} >= {"checkout:/metrics", "checkout:/logs"}, evidence
+        check_investigation(task, args.expect_mode)
         api.call(f"/api/tasks/{task['id']}/feedback", {"feedback": "验收脚本已核对日志与指标"})
         action("NOTE", "验收脚本代行负责人步骤：确认故障并开始恢复")
     finally:
