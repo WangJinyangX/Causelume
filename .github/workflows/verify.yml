@@ -166,7 +166,22 @@ jobs:
       - run: "python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt"
       - run: python agent/verify_observability.py
       - run: python agent/verify_alertmanager.py
-      - run: docker compose --project-directory . --env-file deploy/compose/production.env.example -f deploy/compose/production.yaml -f deploy/compose/observability.yaml --profile maintenance --profile restore config --quiet
+      - name: Check production configuration and Holmes backup mounts
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          services = json.loads(subprocess.check_output([
+              "docker", "compose", "--project-directory", ".", "--env-file", "deploy/compose/production.env.example",
+              "-f", "deploy/compose/production.yaml", "-f", "deploy/compose/observability.yaml",
+              "--profile", "maintenance", "--profile", "restore", "--profile", "holmes", "config", "--format", "json",
+          ]))["services"]
+          def source(service, target):
+              mount, = [m for m in services[service]["volumes"] if m["target"] == target]
+              assert mount["type"] == "bind" and mount["read_only"], target
+              return mount["source"]
+          for config, filename in [("config", "holmes-observations"), ("models", "holmes-models")]:
+              assert source("holmes", f"/etc/causelume/{config}.yaml") == source("backup", f"/config/agent/{filename}.yaml")
+          PY
 
   security:
     runs-on: ubuntu-latest

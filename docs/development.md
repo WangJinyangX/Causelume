@@ -32,6 +32,8 @@ npm test
 cd ..
 mvn -f backend/pom.xml verify
 python -m unittest discover -s agent -p "test*.py"
+python -m unittest discover -s scripts -p "test_*.py"
+python -m unittest discover -s scripts/release -p "test_*.py"
 ~~~
 
 可使用 `CAUSELUME_BROWSER` 指定本机 Edge/Chromium 可执行文件。前端交互及可复现真实合成截图见 [frontend/README.md](../frontend/README.md)。
