@@ -1,4 +1,4 @@
-# Linux production candidate. Copy production.env.example and generate secret files first.
+# Linux production candidate. Copy deploy/compose/production.env.example and generate secret files first.
 name: causelume
 x-runtime: &runtime
   restart: unless-stopped
@@ -188,6 +188,7 @@ services:
       - ./deploy/compose/production.yaml:/config/compose.production.yaml:ro
       - ./deploy/compose/observability.yaml:/config/compose.observability.yaml:ro
       - ./agent/holmes-observations.yaml:/config/agent/holmes-observations.yaml:ro
+      - ./agent/holmes-models.yaml:/config/agent/holmes-models.yaml:ro
       - type: bind
         source: ./heartbeat.env
         target: /config/heartbeat.env
