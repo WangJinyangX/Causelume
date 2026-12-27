@@ -9,6 +9,7 @@ EVALUATION_INPUTS = (
     "agent/checkout_evidence.py",
     "agent/common.py",
     "agent/diagnosis-cases.json",
+    "agent/Dockerfile",
     "agent/evaluate.py",
     "agent/evaluation_identity.py",
     "agent/holmes-models.yaml",

@@ -1,7 +1,7 @@
 FROM python:3.13.18-alpine3.24@sha256:8bcfa47b04b853a17aaf909362b847b2112fd6ec4105ea553ef9a43bafbb5916 AS python
 FROM python AS dependencies
 COPY agent/requirements.txt /tmp/requirements.txt
-RUN python -m pip install --no-cache-dir --target /opt/dependencies -r /tmp/requirements.txt
+RUN python -m pip install --no-cache-dir --require-hashes --only-binary=:all: --target /opt/dependencies -r /tmp/requirements.txt
 
 FROM python AS runtime
 RUN apk add --no-cache --upgrade busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \

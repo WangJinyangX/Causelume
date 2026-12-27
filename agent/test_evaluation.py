@@ -13,6 +13,57 @@ from observability import observe
 from test_investigator import http_service
 
 
+class ReviewBindingTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.args = SimpleNamespace(output=root, file=root / "review.json")
+        row = {"id": "offline-errors-1", "group": "offline", "case": "errors",
+               "attempt": 1, "status": "completed", "missingTools": [],
+               "result": {"possibleCause": "5xx", "uncertainty": "logs missing",
+                          "recommendation": "check logs"}}
+        (root / "offline-errors-1.json").write_text(json.dumps(row))
+        evaluate.review(self.args)
+        self.entry, = json.loads(self.args.file.read_text(encoding="utf-8"))
+        self.entry.update(score=dict(cause=True, evidence=True, uncertainty=True,
+                                     next=True, severe=False), reason="fixture")
+
+    def test_current_answer_and_rubric(self):
+        self.args.file.write_text(json.dumps([self.entry]))
+        evaluate.report(self.args)
+        summary = json.loads((self.args.output / "summary.json").read_text(encoding="utf-8"))
+        self.assertEqual(summary["offline"]["passedAttempts"], 1)
+
+    def test_wrong_answer_or_rubric_with_same_row_id(self):
+        for key in ("case", "answer", "rubric"):
+            with self.subTest(key=key):
+                stale = json.loads(json.dumps(self.entry))
+                if key == "case":
+                    stale[key] = "dependency"
+                else:
+                    stale[key]["cause" if key == "rubric" else "possibleCause"] = "old finding"
+                self.args.file.write_text(json.dumps([stale]))
+                with self.assertRaisesRegex(SystemExit, "does not match"):
+                    evaluate.report(self.args)
+
+    def test_duplicate_review(self):
+        self.args.file.write_text(json.dumps([self.entry, self.entry]))
+        with self.assertRaisesRegex(SystemExit, "Duplicate"):
+            evaluate.report(self.args)
+
+    def test_unknown_review_id(self):
+        self.args.file.write_text(json.dumps([{**self.entry, "id": "unrelated"}]))
+        with self.assertRaisesRegex(SystemExit, "does not match"):
+            evaluate.report(self.args)
+
+    def test_missing_review_is_unscored(self):
+        self.args.file.write_text("[]")
+        evaluate.report(self.args)
+        summary = evaluate.read(self.args.output / "summary.json")["offline"]
+        self.assertEqual((summary["unscored"], summary["passedAttempts"]), (1, 0))
+
+
 class EvaluationTests(unittest.TestCase):
     def test_frozen_matches_online_capture_with_missing_metrics_and_truncated_logs(self):
         case = next(item for item in evaluate.read(evaluate.CASES) if item["id"] == "truncated")

@@ -20,6 +20,7 @@ class MailDeliveryTest {
     static final ServerSocket smtp;
     static final AtomicInteger received=new AtomicInteger();
     static volatile String response="250 accepted";
+    static volatile Runnable afterData;
     static volatile String lastMessage="";
     static {
         try {
@@ -47,6 +48,7 @@ class MailDeliveryTest {
                 while((line=input.readLine())!=null && !line.equals(".")) message.append(line).append('\n');
                 lastMessage=message.toString();
                 received.incrementAndGet();
+                if(afterData!=null) afterData.run();
                 if(response.equals("disconnect"))return;
                 output.print(response+"\r\n");
             }else if(line.equals("QUIT")){output.print("221 bye\r\n");output.flush();return;}
@@ -62,6 +64,30 @@ class MailDeliveryTest {
             """);
     }
     String status(long id){return (String)store.one("select mail_status from notifications where id=?",id).get("mailStatus");}
+    @Test void maintenanceStartingDuringDeliveryPausesUnclaimedMail() {
+        response="250 accepted";
+        store.db.update("update accounts set email='recipient@example.invalid' where username='admin'");
+        long ticket=store.insert("insert into tickets(service_id,title,status,creator_id,request_id) values(1,'maintenance','OPEN',1,random_uuid())");
+        int before=received.get();
+        long first=enqueue(), second=enqueue();
+        store.db.update("update notifications set ticket_id=? where id=?",ticket,second);
+        afterData=()->store.db.update("update services set maintenance_until=dateadd('HOUR',1,current_timestamp) where id=1");
+        try {
+            mail.deliver();
+            assertEquals("SENT",status(first));
+            assertEquals("PENDING",status(second));
+            assertEquals(0,store.one("select attempts from notifications where id=?",second).get("attempts"));
+            assertEquals(before+1,received.get());
+        } finally {
+            afterData=null;
+            store.db.update("update services set maintenance_until=null where id=1");
+        }
+        mail.deliver();
+        mail.deliver();
+        assertEquals("SENT",status(second));
+        assertEquals(before+2,received.get());
+    }
+
     @Test void acceptanceDefiniteRejectionAndUnknownHaveDifferentOutcomes() throws Exception {
         store.db.update("update accounts set email='recipient@example.invalid' where username='admin'");
         long ok=enqueue(); mail.deliver(); assertEquals("SENT",status(ok));

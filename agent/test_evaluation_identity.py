@@ -14,6 +14,7 @@ class EvaluationIdentityTests(unittest.TestCase):
             "agent/checkout_evidence.py",
             "agent/common.py",
             "agent/diagnosis-cases.json",
+            "agent/Dockerfile",
             "agent/evaluate.py",
             "agent/evaluation_identity.py",
             "agent/holmes-models.yaml",
@@ -37,7 +38,7 @@ class EvaluationIdentityTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"fixture")
             original = source_fingerprints(root)
-            for name in ("agent/checkout_evidence.py", "deploy/holmes/read_frozen.py"):
+            for name in ("agent/checkout_evidence.py", "deploy/holmes/read_frozen.py", "agent/requirements.txt"):
                 with self.subTest(name=name):
                     path = root / name
                     path.write_bytes(b"changed fixture")

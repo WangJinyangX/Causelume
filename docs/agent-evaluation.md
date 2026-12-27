@@ -23,7 +23,7 @@
 从 Git 检出的源码根目录使用 Python 3.13，建议在虚拟环境安装依赖。运行清单会记录 Git 提交和源文件摘要。使用新的输出目录，并将评测文件排除在 Git 提交之外。
 
 ```sh
-python -m pip install -r agent/requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt
 python agent/evaluate.py run --model offline --output .local/evaluation
 python agent/evaluate.py report --output .local/evaluation
 ```
@@ -63,6 +63,8 @@ python agent/evaluate.py report --output .local/evaluation --file .local/review.
 生成请求前写入提交标记。恢复时，已完成与已提交但状态未知的记录保留原样，继续运行未提交的计划项。链路补验使用独立输出目录并保留原始失败记录。输出包含逐次 JSON、运行清单、输入摘要、匿名评分、`results.json`、`summary.json` 和 `report.md`。
 
 ## 解读结果
+
+匿名编号由分组、用例和次数生成，不同批次可重复。报告只接受当前已完成用例的唯一编号，并逐项核对答案及评分标准。请保留原始评分表中的这些字段，只填写分数与理由。重复、错配或多余的评分会中止生成，缺少的评分仍显示为待评分。
 
 - 比较模型时固定提示版本、冻结证据、工具、推理强度和评分标准。型号和提示词升级分别比较。
 - 先看逐案通过和严重失败，再看工具次数、重复调用、用量和端到端耗时。P95 使用最近秩计算，样本量见报告。

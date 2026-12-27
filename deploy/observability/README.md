@@ -59,7 +59,7 @@ docker compose --project-directory . --env-file production.env -f deploy/compose
 
 ## 隔离验收
 
-从仓库根目录运行。Python 服务测试使用 `agent/requirements.txt`。Docker 必须能够取得固定镜像，示例 Java 服务构建需要 Maven 构件缓存或 Maven Central。
+从仓库根目录运行。Python 服务测试使用 `agent/requirements.txt`。Docker 必须能够取得固定镜像，示例 Java 服务构建需要 Maven 构件缓存或 Maven Central。示例镜像按本次随机项目名构建，测试退出时随隔离栈和测试卷清退。若宿主机强制中断，按日志中的项目名核实遗留资源，保留共享的观测组件镜像。
 
 ```console
 python -m unittest discover -s agent -v
