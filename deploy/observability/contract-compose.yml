@@ -1,7 +1,6 @@
 # Ephemeral, independently named contract stack used by agent/verify_observability.py.
 services:
   example-service:
-    image: causelume-observation-example:fixture
     build: ./example
     ports: ["127.0.0.1::8085"]
     volumes: ["example-log:/var/log/causelume"]
