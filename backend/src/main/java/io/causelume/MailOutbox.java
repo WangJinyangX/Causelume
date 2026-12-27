@@ -73,6 +73,10 @@ class MailOutbox {
         int claimed=store.db.update("""
             update notifications set mail_status='SENDING',claimed_at=current_timestamp,attempts=attempts+1
             where id=? and attempts=? and mail_status in ('PENDING','RETRY')
+            and not exists (
+                select 1 from tickets k join services s on s.id=k.service_id
+                where k.id=notifications.ticket_id and s.maintenance_until>current_timestamp
+            )
             """,id,attempts-1);
         if(claimed==0) return;
         var account=store.one("select a.active,a.email from accounts a join notifications n on a.id=n.recipient_id where n.id=?",id);

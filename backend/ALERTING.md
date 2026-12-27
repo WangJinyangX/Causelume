@@ -1,5 +1,7 @@
 # 告警接入与通知
 
+邮件发送器逐条领取队列中的通知。即使本批已经查出待发邮件，领取前开始的维护窗口仍会暂停对应服务的投递，且不消耗重试次数。已交给 SMTP 的邮件无法撤回。
+
 Alertmanager receiver 向 `/api/integrations/alertmanager/{integrationId}` 发送 POST 请求，启用 `send_resolved: true`，通过 `http_config.authorization.credentials_file` 提供该接入的独立 Bearer 凭据。平台管理员通过 `ALERTMANAGER_REGISTRY_FILE` 绑定接入 ID、团队 `slug` 和令牌。旧的 `ALERTMANAGER_TOKEN` 与 `ALERTMANAGER_INTEGRATION_ID`（默认 `primary`）继续绑定 `default` 团队。未知接入或凭据无效返回 401。此入口独立于浏览器会话。[生产配置示例](../docs/production-setup.md) · [Alertmanager webhook 配置](https://prometheus.io/docs/alerting/latest/configuration/#webhook_config)
 
 每次接受 1–100 条标准 webhook 告警，请求体上限 256 KiB。新接入的 `labels.team` 必须等于绑定团队的 `slug`。旧接入可省略 `team`，如提供则须为 `default`。首次收到的告警在该团队内用 `labels.service` 匹配服务标签，服务未配置标签时匹配其名称。提供 `labels.environment` 时同时匹配环境。团队标签不符、没有匹配或匹配多个服务分别拒收为 403、404、409。标题取 `annotations.summary` 或 `labels.alertname`，等级支持 critical、fatal、high、warning、warn、info、none。
