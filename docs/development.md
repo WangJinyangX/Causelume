@@ -53,7 +53,7 @@ python scripts/verify_candidate.py
 
 上述脚本覆盖 API、真实浏览器、数据库迁移、告警通知、观测取证、工具协议与备份恢复。只有 `verify_postgres.py` 支持 `--maven`，`verify_local.py` 不接受此参数。 `verify_local.py` 使用临时数据库、独立测试进程，结束后关闭；自动化验收使用合成数据、Mailpit 和离线调查，不操作真实业务或通知。
 
-完整 PR 与合并后主线 Verify 工作流另有适用检查。实际发布候选包含镜像、源码及许可和质量门禁，按 [release-1.5.0.md](release-1.5.0.md) 了解既有证据，对新版本重新核查；CI 通过不等同于实际部署。真实模型付费评测按[评测方法](agent-evaluation.md)使用单独隔离环境和授权。
+完整 PR 与合并后主线 Verify 工作流另有适用检查。实际发布候选包含镜像、源码及许可和质量门禁，按 [release-1.5.1.md](release-1.5.1.md) 了解交付内容，对新版本重新核查；CI 通过不等同于实际部署。真实模型付费评测按[评测方法](agent-evaluation.md)使用单独隔离环境和授权。
 
 ## 更新调查服务依赖
 

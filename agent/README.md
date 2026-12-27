@@ -90,7 +90,7 @@ sequenceDiagram
 
 在 Python 3.13 虚拟环境运行 `python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt`，再从仓库根运行 `python -m unittest discover -s agent -v`。覆盖取证并发、窗口、上游故障、标签注入、重定向、保密、费用未知和未预留拒绝。执行 `python agent/verify_observability.py` 创建独立随机名的临时 Compose 项目，运行真实 Spring Boot、Prometheus、Alloy、Loki，逐项校验 `agent/evaluation-cases.json` 的 6 类事实与限制。测试端口由 Docker 分配至回环地址，结束后清除本次临时栈及其测试卷。
 
-独立上游工具黑盒不访问外网，使用回环模型替身。以下 PowerShell 示例使用正式 v1.5.0 镜像；发布前应使用经核验的当前候选镜像引用。
+独立上游工具黑盒不访问外网，使用回环模型替身。以下 PowerShell 示例使用正式 v1.5.1 镜像；发布前应使用经核验的当前候选镜像引用。
 
 ```powershell
 $fixture = (Resolve-Path agent/verify_holmes_snapshot.py).Path
@@ -100,8 +100,8 @@ docker run --rm --network none --pull never `
   --mount "type=bind,src=$fixture,dst=/contract/verify_holmes_snapshot.py,readonly" `
   --mount "type=bind,src=$config,dst=/contract/holmes-observations.yaml,readonly" `
   --mount "type=bind,src=$models,dst=/contract/holmes-models.yaml,readonly" `
-  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.5.0 `
+  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.5.1 `
   /contract/verify_holmes_snapshot.py
 ```
 
-如需独立验证 LiteLLM 路由，在额外虚拟环境中安装 `litellm==1.103.10 PyYAML`。部分 wheel 缺少 cl100k_base 公共词表，先设置 `CUSTOM_TIKTOKEN_CACHE_DIR`、`TIKTOKEN_CACHE_DIR` 为同一临时目录，再运行 `python -c "import tiktoken; tiktoken.get_encoding('cl100k_base')"` 准备词表。执行 `python agent/verify_responses.py` 时只允许回环流量。
+该检查直接使用镜像内的 LiteLLM 和模型清单，在禁用外网的容器中核对 Responses 路由、只读工具及失败处理。
