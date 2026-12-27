@@ -23,7 +23,7 @@ python -m venv .venv
 Windows PowerShell 激活 `.\.venv\Scripts\Activate.ps1`；Linux/macOS 可用 `source .venv/bin/activate`。激活并确保 `java`、`node`、`mvn` 在 PATH 后，从仓库根执行：
 
 ~~~sh
-python -m pip install -r agent/requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt
 npm --prefix frontend ci
 cd frontend
 npx playwright install chromium
@@ -52,3 +52,7 @@ python scripts/verify_candidate.py
 上述脚本覆盖 API、真实浏览器、数据库迁移、告警通知、观测取证、工具协议与备份恢复。只有 `verify_postgres.py` 支持 `--maven`，`verify_local.py` 不接受此参数。 `verify_local.py` 使用临时数据库、独立测试进程，结束后关闭；自动化验收使用合成数据、Mailpit 和离线调查，不操作真实业务或通知。
 
 完整 PR 与合并后主线 Verify 工作流另有适用检查。实际发布候选包含镜像、源码及许可和质量门禁，按 [release-1.5.0.md](release-1.5.0.md) 了解既有证据，对新版本重新核查；CI 通过不等同于实际部署。真实模型付费评测按[评测方法](agent-evaluation.md)使用单独隔离环境和授权。
+
+## 更新调查服务依赖
+
+使用 CPython 3.13（Linux 与 Windows x86-64、macOS）。在干净虚拟环境解析两个直接依赖 Flask 和 waitress，核对传递依赖版本、上游许可及 PyPI 发布文件摘要。更新同一份 [运行锁](../agent/requirements.txt)，保留 Ubuntu、Alpine、macOS 与 Windows 对应 wheel 的 SHA-256。使用上面的安装命令和 `python -m pip check` 复验。CI 对比 Ubuntu 安装清单与 Alpine 镜像中的实际包清单，发布时再从镜像收集对应源码。锁文件也参与评测指纹，调整后请使用新的评测输出目录。
