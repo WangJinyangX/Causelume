@@ -224,6 +224,8 @@ def manifest(root, jar, runtime, agent_runtime, backup_image, keys, app_image=No
     backup = node(profiles=["recovery"], secrets=["APP_DB_PASSWORD", "APP_MIGRATOR_PASSWORD", "RESTIC_PASSWORD"],
                   environment={"RESTIC_REPOSITORY": "/repository", "APP_RELEASE": "candidate"},
                   volumes=["repository:/repository", "backup-work:/work", "restored:/restore",
+                           bind(ROOT / "agent/holmes-observations.yaml", "/config/agent/holmes-observations.yaml"),
+                           bind(ROOT / "agent/holmes-models.yaml", "/config/agent/holmes-models.yaml"),
                            bind(source, "/config/sources.json"), bind(root / "APP_MFA_KEY", "/config/secrets/APP_MFA_KEY")])
     if backup_image:
         backup["image"] = backup_image
@@ -368,6 +370,8 @@ def main():
             compose(*run, "backup")
             compose(*run, "--entrypoint", "/usr/local/bin/restore-check", "backup")
             compose(*run, "--entrypoint", "sh", "backup", "-ec",
+                    "cmp /config/agent/holmes-observations.yaml /restore/config/agent/holmes-observations.yaml && "
+                    "cmp /config/agent/holmes-models.yaml /restore/config/agent/holmes-models.yaml && "
                     "cmp /config/sources.json /restore/config/sources.json && "
                     "cmp /config/secrets/APP_MFA_KEY /restore/config/secrets/APP_MFA_KEY && "
                     "test ! -e /work/causelume.dump && test ! -e /work/dump.sha256 && test ! -e /work/release.txt && "
