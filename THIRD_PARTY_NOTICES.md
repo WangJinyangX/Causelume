@@ -17,7 +17,7 @@
 | 组件（本次解析版本） | 上游许可证与来源 |
 |---|---|
 | Spring Boot 4.1.2（含 jarmode-tools）、Spring Framework 7.0.10、Spring Security Crypto 7.1.2 | [Apache-2.0](https://github.com/spring-projects/spring-boot/blob/v4.1.2/LICENSE.txt) |
-| Tomcat Embed 11.0.29、Log4j 2.25.5、Commons Codec 1.21.0、Commons Logging 1.3.6 | Apache-2.0；各依赖自带 LICENSE/NOTICE |
+| Tomcat Embed 11.0.30、Log4j 2.25.5、Commons Codec 1.21.0、Commons Logging 1.3.6 | Apache-2.0；各依赖自带 LICENSE/NOTICE |
 | Jackson Core/Databind 3.1.7、Annotations 2.21、SnakeYAML 2.6 | Apache-2.0 |
 | Flyway Core/PostgreSQL/CockroachDB 13.12.0、HikariCP 7.0.2 | Apache-2.0 |
 | Micrometer 1.17.2、Prometheus Metrics 1.7.0、JSpecify 1.0.1 | Apache-2.0 |

@@ -12,6 +12,10 @@ docker compose -p causelume-dev -f compose.yaml -f deploy/compose/build.yaml up 
 
 这会从当前源码构建本地 `causelume-app`、`causelume-agent` 和 `causelume-checkout` 镜像，联网下载 Java/Python 构建依赖。后续相关开发操作沿用同一 `-p` 项目名及这两个 `-f` 参数，本机有覆盖文件时再显式追加 `-f compose.override.yaml`。省略构建覆盖文件会恢复使用正式发布镜像。避免把已有日常业务卷用于开发验证。
 
+应用和观测示例的 Java 镜像使用 Maven 3.10.3 和 Temurin 21。`build-base` 阶段先更新 Alpine 系统包。`build` 阶段按服务和 POM 摘要隔离缓存，启用严格校验，忽略传递依赖引入的仓库。构建成功后在 `/src/maven-repository` 保留该 POM 对应的插件和依赖，便于与产出的 JAR 一起核对。该目录不会复制到运行镜像。验收时分别记录基础镜像、系统更新层、构建层和成品的身份与扫描结果。
+
+两个模块各自基于 Spring Boot 父 POM，观测示例使用独立的构建上下文。更新 Tomcat 或 Maven 插件时，同步核对两个 POM。用 `mvn -f backend/pom.xml dependency:tree dependency:resolve-plugins` 检查应用依赖及插件，对示例将路径换为 `deploy/observability/example/pom.xml`。解析结果会包含站点生成等未在 `verify` 中执行的插件。插件依赖的版本约束放在 `pluginManagement` 中，不会把它们添加到应用类路径。
+
 ## 宿主机开发
 
 需要 Java 21、Maven、Node.js 22、Python 3.13；Docker 用于集成和恢复验证。使用独立测试环境。创建 Python 虚拟环境：
