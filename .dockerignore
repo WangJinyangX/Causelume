@@ -18,6 +18,7 @@
 !agent/requirements.txt
 !agent/common.py
 !agent/observability.py
+!agent/skywalking.py
 !agent/investigator.py
 !agent/checkout_evidence.py
 !agent/checkout.py

@@ -1,8 +1,12 @@
 package io.causelume.example;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
@@ -22,7 +26,7 @@ public class ExampleService {
     }
 
     @PostMapping("/example/{scenario}")
-    ResponseEntity<String> perform(@PathVariable String scenario) throws InterruptedException {
+    ResponseEntity<String> perform(@PathVariable String scenario) throws InterruptedException, IOException {
         long started = System.nanoTime();
         String event;
         int status = 200;
@@ -36,12 +40,27 @@ public class ExampleService {
                 Thread.sleep(1600);
                 event = "slow_request";
             }
+            case "timeout" -> {
+                // Only a read timeout after connecting to the silent peer counts as this fault.
+                try (var server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+                     var client = new Socket(server.getInetAddress(), server.getLocalPort());
+                     var peer = server.accept()) {
+                    client.setSoTimeout(150);
+                    try {
+                        client.getInputStream().read();
+                        throw new IOException("Silent peer unexpectedly responded or closed");
+                    } catch (SocketTimeoutException expected) {
+                        event = "dependency_timeout";
+                        status = 504;
+                    }
+                }
+            }
             case "dependency" -> {
                 // A closed port inside this demo container reproduces a real dependency connection failure.
                 try (Socket socket = new Socket()) {
                     socket.connect(new InetSocketAddress("127.0.0.1", 1), 300);
                     event = "health_ok";
-                } catch (IOException e) {
+                } catch (ConnectException e) {
                     event = "connection_refused";
                     status = 502;
                 }

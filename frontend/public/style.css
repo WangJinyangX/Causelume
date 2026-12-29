@@ -825,6 +825,22 @@ time,
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: start;
 }
+.comparison {
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+}
+.comparison .analysis {
+  margin-top: 14px;
+}
+.comparison .task-context {
+  margin: 6px 0 12px;
+}
+form[data-compare] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+form[data-compare] button, form[data-compare] p {
+  grid-column: 1 / -1;
+}
 .evidence {
   list-style: none;
 }

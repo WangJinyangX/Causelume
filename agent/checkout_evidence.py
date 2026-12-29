@@ -48,11 +48,14 @@ def freeze_checkout(snapshot):
             "evidence": evidence}, snapshot
 
 
-def offline_analysis(latest_error):
+def offline_analysis(snapshot):
+    latest_error = snapshot["latestError"]
     if latest_error is None:
-        return "当前样本未发现 5xx。", "当前窗口无法解释更早的告警。", "人工核对告警时间及最新业务请求。"
+        return (f"最近 {snapshot['requests']} 次请求未发现 5xx。",
+                "近期样本无法确认持续恢复或解释更早的告警。", "人工核对告警时间及最新业务请求。")
     if latest_error["event"] == "pool_exhausted":
-        return ("结算请求获取连接池许可失败，可能因池容量耗尽而返回 503。",
-                "日志记录了申请失败，无法区分连接被长期占用与配置容量过小。",
-                "人工检查占用者与池容量，处理后重新访问 /checkout 并验证指标。")
+        return (f"最近 {snapshot['requests']} 次请求中有 {snapshot['errors']} 次 5xx。"
+                f"最新错误为 HTTP {latest_error['status']}，pool_exhausted 提示资源池压力。",
+                "单条日志无法确认池的类型、耗尽原因、影响是否持续或其他错误是否同源。",
+                "按错误请求和发生时段核对资源占用时长、释放路径与池容量，处理后重新访问 /checkout 并人工验证指标。")
     return "5xx 的具体原因待确认。", "当前日志未提供可归因的连接池错误。", "人工比对错误请求与同一时段日志。"

@@ -108,6 +108,22 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(snapshot["effectiveRange"]["end"], evaluate.END)
         self.assertTrue(all(view["windowPending"] for view in snapshot["observations"].values()))
 
+    def test_offline_recovery_limits_and_distinct_dependency_events(self):
+        cases = {case["id"]: case for case in evaluate.read(evaluate.CASES)}
+        def report(name):
+            snapshot, _ = evaluate.frozen(cases[name])
+            return diagnose(snapshot, "offline")
+
+        self.assertIn("没有请求增量", report("zero-traffic")["possibleCause"])
+        self.assertIn("5xx 增量 0", report("sample-after")["possibleCause"])
+        self.assertIn("无法确认根因或恢复", report("sample-after")["uncertainty"])
+        self.assertIn("连接被拒绝", report("dependency")["possibleCause"])
+        self.assertNotIn("超时", report("dependency")["possibleCause"])
+        self.assertIn("超时", report("timeout")["possibleCause"])
+        self.assertNotIn("拒绝", report("timeout")["possibleCause"])
+        self.assertIn("样本截断", report("truncated")["uncertainty"])
+        self.assertIn("loki 查询失败", report("loki-down")["uncertainty"])
+
     def test_frozen_team_scope_reaches_holmes_without_adding_ground_truth(self):
         holmes = Flask("replay-contract")
         calls = []

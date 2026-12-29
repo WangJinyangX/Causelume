@@ -55,12 +55,35 @@ sequenceDiagram
 
 ## 真实源与覆盖范围
 
+当前源码在诊断结束后将登记端点的地址组合摘要写入 `sourceFingerprint`，供后端核对两次冻结证据的来源。模型请求不含该摘要、端点或凭据。缺少摘要的历史调查仍能打开和并排查看。摘要只能识别登记地址是否相同，网关后端、租户或指标语义变化时应登记新编号并重新绑定。
+
 冻结前，Agent 核对 Prometheus 返回的计算时点是否等于实际窗口结束时间，并逐个核对 Loki 日志流的服务和环境标签。任一来源归属不符时，该来源记录错误并舍弃其样本，另一来源仍可独立使用。
 
 - Prometheus 在窗口结束时评估固定 PromQL，以同一窗口内的 `up` 最小值及 Spring/Micrometer `http_server_requests_seconds_{count,sum}` 计数器增量计算请求量、5xx 增量和平均响应时间。计数器增量采用 Prometheus 外推语义，可能是小数。聚合平均不能解释尾延迟。未产生过 5xx 标签时该信号显示缺失。[Prometheus 查询接口](https://prometheus.io/docs/prometheus/latest/querying/api/)
 - Loki 使用相同的标签和毫秒分辨率窗口 `(start,end]`，按时间倒序请求 4 条、最多保留 3 条，额外一条用于判定截断。仅允许受控事件枚举、日志级别、HTTP 状态、毫秒耗时和时间戳进入冻结结果；其他 JSON 字段、自由文本、流标签和未知事件内容一律移除。用户可以看到 `unclassified`。原始日志仍受源端 Loki 权限和保留设置约束。[Loki 查询接口](https://grafana.com/docs/loki/latest/reference/loki-http-api/)
-- `observations.metrics`、`observations.logs` 各自保存实际查询、窗口、来源、采集时刻、状态、截断标志、样本和完整性。Prometheus 另列 `missingSignals`。空窗口、源端异常、截断、未结束窗口、指标缺失会限制结论。查询均在本次任务中冻结；在途日志仍可能稍后进入同一历史窗口。两套存储没有跨库事务快照。调查开始前固定一次采样时间。`requestedRange` 保存申请区间，`effectiveRange` 保存截至采样时间的实际区间。含未来时段时返回 `partial` 和限制说明；整个区间尚未开始时有效区间为 `null`，不查询数据源。
-- 所有来源都没有样本时保留观测记录，不请求模型。已授权的 Holmes 任务此时显示 `modelExecution=skipped_no_evidence` 并报告实际模型用量 0。单个来源失败时保存另一来源的数据和 `partial`。
+- `observations.metrics`、`observations.logs` 各自保存实际查询、窗口、来源、采集时刻、状态、截断标志、样本和完整性。Prometheus 另列 `missingSignals`。空窗口、源端异常、截断、未结束窗口、指标缺失会限制结论。查询均在本次任务中冻结；在途日志仍可能稍后进入同一历史窗口。各存储没有跨库事务快照。调查开始前固定一次采样时间。`requestedRange` 保存申请区间，`effectiveRange` 保存截至采样时间的实际区间。含未来时段时返回 `partial` 和限制说明；整个区间尚未开始时有效区间为 `null`，不查询数据源。
+- 所有来源都没有样本时保留观测记录，不请求模型。已授权的 Holmes 任务此时显示 `modelExecution=skipped_no_evidence` 并报告实际模型用量 0。单个来源失败时保存其余来源的数据和 `partial`。
+
+## 可选调用链
+
+默认只读 Prometheus 和 Loki。已有 [SkyWalking 11.1.0 TraceQL](https://skywalking.apache.org/docs/main/v11.1.0/en/api/traceql-service/) 且能隔离采集与查询时，可在同一条登记记录加入 `skywalking`。删除该字段并重启 Agent 即关闭，新旧任务的观测端点不同，只能并排查看。示例域名供替换。
+
+```json
+[{
+  "id": "observations",
+  "name": "业务观测",
+  "teamScoped": true,
+  "prometheus": {"url": "https://metrics.example.invalid"},
+  "loki": {"url": "https://logs.example.invalid"},
+  "skywalking": {"url": "https://traces.example.invalid", "secretFile": "/run/secrets/trace_reader"}
+}]
+```
+
+1. 在隔离 OAP 上启用 OTLP traces 存储与查询，实测 PostgreSQL 后端。对应 [OAP 配置](https://github.com/apache/skywalking/blob/v11.1.0/oap-server/server-starter/src/main/resources/application.yml) 为 `SW_OTEL_RECEIVER_ENABLED_HANDLERS=otlp-traces`、`SW_OTEL_TRACE_STORAGE=otlp`、`SW_TRACEQL=default`、`SW_TRACEQL_ENABLE_DATASOURCE_OTLP=true`。在 `SW_TRACEQL_OTLP_TRACES_LIST_RESULT_TAGS` 中包含 `deployment.environment.name,service.namespace,http.response.status_code`。Causelume 不负责写入 span，不需要部署额外采集 SDK。
+2. 由可信采集端写入资源属性 `service.name`、`deployment.environment.name`。共享源还需将团队标识写入 `service.namespace`。缺少可信团队标签或多团队共用未隔离入口时不要启用。仅向 Agent 开放固定只读网关的 `GET /otlp/api/search`，不要开放写入口或整个 OAP。鉴权和响应上限与其他来源一致。
+3. 先在服务页检测最近五分钟。调查按相同标签查询，秒级搜索覆盖实际窗口，再按纳秒核对 span 起点在 `(start,end]`，持续时间为正，终点不晚于窗口结束。最多请求四条链、每组四个 span，最多保留三个样本。达到上限、匹配数不符、时长缺失或越界均限制可比性。任一返回 span 归属不符时整项报错，其他来源继续冻结。
+
+`observations.traces` 只保留查询范围、采集元数据和受控的时间、类型、状态、HTTP 状态及耗时。丢弃根节点摘要、其他服务统计、调用标识、路径和自由文本。调用错误标记和 HTTP 状态分别记录。同窗只表示时间和范围相同，不能推断是同一请求或从样本数量推算错误率。已授权调查将冻结摘要随提示 v8 提交，Holmes 的两个工具保持不变，没有直接查询能力。所有来源均无样本时仍跳过模型。
 
 ## 模型与费用
 
@@ -76,7 +99,7 @@ sequenceDiagram
 
 本地和生产编排设置 `LLM_REQUEST_TIMEOUT=60` 和 `LLM_RATE_LIMIT_MAX_WAIT_SECONDS=0`。单次模型请求限时 60 秒，Holmes 隐式重试关闭。Agent 等待工具检查和调查响应的超时分别为 10 秒和 80 秒。调查超时后保留费用记录，由管理员核查实际执行和费用。断网回归连接返回 503 的模型协议替身，确认只发送一次请求并报告失败。本机需要通过代理访问供应商时，配置容器可达的 `HOLMES_HTTPS_PROXY`。
 
-`usage` 记录模型名、提示版本、上游汇总的输入/输出令牌和可取得的缓存及推理令牌。常规调查为 `frozen-observations-v4`，含团队范围的快照为 `frozen-observations-v5`，要求结论明确团队与服务名称。缺失的总量记为 `null`。`estimatedCostUsd` 保存 Holmes 估算。真实模型执行后，管理员根据供应商账单在预算页核对，核对状态和金额单独保存在账本中。确认未调用模型时记为 `costUsd=0`。启用每日预算后，单任务预留额用于平台准入。供应商账户限额由供应商管理。[上游锁定版本](https://github.com/HolmesGPT/holmesgpt/blob/0.49.0/poetry.lock) · [上游许可证](https://github.com/HolmesGPT/holmesgpt/blob/0.49.0/LICENSE)
+`usage` 记录模型名、提示版本、上游汇总的输入/输出令牌和可取得的缓存及推理令牌。带调用链的调查优先使用 `frozen-observations-v8`。未配置调用链时，常规调查为 `frozen-observations-v6`，含团队范围的快照为 `frozen-observations-v7`，要求结论明确团队与服务名称。缺失的总量记为 `null`。`estimatedCostUsd` 保存 Holmes 估算。真实模型执行后，管理员根据供应商账单在预算页核对，核对状态和金额单独保存在账本中。确认未调用模型时记为 `costUsd=0`。启用每日预算后，单任务预留额用于平台准入。供应商账户限额由供应商管理。[上游锁定版本](https://github.com/HolmesGPT/holmesgpt/blob/0.49.0/poetry.lock) · [上游许可证](https://github.com/HolmesGPT/holmesgpt/blob/0.49.0/LICENSE)
 
 ## Checkout 演示兼容
 
@@ -88,7 +111,7 @@ sequenceDiagram
 
 冻结证据回放、诊断盲评和三模型对照见 [Agent 诊断评测](../docs/agent-evaluation.md)。
 
-在 Python 3.13 虚拟环境运行 `python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt`，再从仓库根运行 `python -m unittest discover -s agent -v`。覆盖取证并发、窗口、上游故障、标签注入、重定向、保密、费用未知和未预留拒绝。执行 `python agent/verify_observability.py` 创建独立随机名的临时 Compose 项目，运行真实 Spring Boot、Prometheus、Alloy、Loki，逐项校验 `agent/evaluation-cases.json` 的 6 类事实与限制。测试端口由 Docker 分配至回环地址，结束后清除本次临时栈及其测试卷。
+在 Python 3.13 虚拟环境运行 `python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt`，再从仓库根运行 `python -m unittest discover -s agent -v`。覆盖取证并发、窗口、上游故障、标签注入、重定向、保密、费用未知和未预留拒绝。执行 `python agent/verify_observability.py` 创建独立随机名的临时 Compose 项目，运行真实 Spring Boot、Prometheus、Alloy、Loki，逐项校验 `agent/evaluation-cases.json` 的 7 类事实与限制。测试端口由 Docker 分配至回环地址，结束后清除本次临时栈及其测试卷。
 
 独立上游工具黑盒不访问外网，使用回环模型替身。以下 PowerShell 示例使用正式 v1.5.1 镜像；发布前应使用经核验的当前候选镜像引用。
 
