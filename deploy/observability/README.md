@@ -2,6 +2,8 @@
 
 生产组合使用 `deploy/compose/production.yaml` 与 `deploy/compose/observability.yaml`。应用、样例、采集器和告警组件无宿主观测端口。生产环境下 Python 位于业务/查询网络，只能经 `query-gateway` 的白名单 GET 路由读指标和日志。Loki push 与 Prometheus 管理接口留在采集网络。外部实例应在网关或供应商侧配置等价只读授权，服务端注册文件可引用专用 secret file。
 
+部署和隔离验收使用相同摘要的 Prometheus 3.17.0、Loki 3.7.11、Alloy 1.23.0、Alertmanager 0.35.1。各组件由 Compose 单独拉取。更新前先保留旧镜像摘要和数据卷备份，在隔离卷上确认新版本与回退版本都能查到原时间段的样本与日志，并验证分团队告警和恢复通知。告警由服务端转发，无需为浏览器启用跨域访问。Mailpit 1.35.1 与 Python 3.13 Alpine 接收器仅用于隔离验收。
+
 ## 注册一个服务
 
 以下步骤使用默认团队的独立观测源。多团队共享后端时，先按[多团队接入手册](../../docs/production-setup.md#同一组织内的多团队接入)配置可信的 `team` 标签、共享源绑定、告警聚合与接收器路由，再逐队验证。
