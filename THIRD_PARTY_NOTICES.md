@@ -50,7 +50,7 @@ Compose 引用的独立上游服务镜像不包含在源码附件中，也不由
 | [Caddy](https://github.com/caddyserver/caddy/blob/master/LICENSE)、[Trivy](https://github.com/aquasecurity/trivy/blob/main/LICENSE) | Apache-2.0 |
 | [Mailpit](https://github.com/axllent/mailpit/blob/develop/LICENSE) | MIT |
 | [PostgreSQL](https://www.postgresql.org/about/licence/) | PostgreSQL License |
-| [restic](https://github.com/restic/restic/blob/master/LICENSE) | BSD-2-Clause |
+| [restic 0.20.0](https://github.com/restic/restic/blob/v0.20.0/LICENSE) | BSD-2-Clause |
 | Python、Maven、Eclipse Temurin、Alpine/Ubuntu 基础镜像 | 按各发行版、运行时及所含软件包许可证使用 |
 
 对这些独立组件进行修改、重新打包或转售时，应重新核对对应版本的源码与分发义务，尤其是 Loki 的 AGPL 条款。本文件记录当前依赖与发布边界，不将独立服务重新授权为 MIT。
