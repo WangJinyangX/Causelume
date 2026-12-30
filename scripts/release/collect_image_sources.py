@@ -4,6 +4,7 @@ Run after building the final images. Downloads use official distribution indexes
 their checksums; any missing source stops packaging instead of producing a partial bundle.
 """
 import argparse
+import gzip
 import hashlib
 from http.client import HTTPException
 import io
@@ -40,6 +41,44 @@ def paragraphs(text):
                 key, value = line.split(":", 1)
                 fields[key] = value.strip()
         yield fields
+
+
+def apk_inventory(text):
+    result = []
+    for row in paragraphs(text):
+        # The official Python build creates this virtual dependency group without a package payload.
+        virtual = row["P"] == ".python-rundeps" and "R" not in row
+        if not virtual and (not row.get("o") or not row.get("c")):
+            raise ValueError("Missing APK source identity for " + row["P"])
+        result.append({key: row.get(key) for key in ("P", "V", "L", "o", "c")})
+    return result
+
+
+def distributed_layers(archive, image, identity, runtime):
+    # An APK upgrade or pip uninstall leaves the original files in earlier distributed layers.
+    inventories = []
+    pip_versions = set()
+    with tarfile.open(archive) as saved:
+        entry, = [row for row in json.load(saved.extractfile("manifest.json")) if image in (row.get("RepoTags") or [])]
+        for index, (path, diff_id) in enumerate(zip(entry["Layers"], identity["diffIds"], strict=True)):
+            with saved.extractfile(path) as stream:
+                compressed = stream.read(2) == b"\x1f\x8b"
+                stream.seek(0)
+                with gzip.GzipFile(fileobj=stream) if compressed else stream as uncompressed:
+                    if "sha256:" + hashlib.file_digest(uncompressed, "sha256").hexdigest() != diff_id:
+                        raise ValueError("Layer content differs from its DiffID")
+            with saved.extractfile(path) as stream, tarfile.open(fileobj=stream, mode="r|*") as layer:
+                for member in layer:
+                    name = member.name.removeprefix("./")
+                    if name == "lib/apk/db/installed" and member.isfile():
+                        packages = apk_inventory(layer.extractfile(member).read().decode())
+                        inventories.append({"index": index, "diffId": diff_id, "packages": packages})
+                    match = re.fullmatch(r"usr/local/lib/python3\.\d+/site-packages/pip-([\w.]+)\.dist-info/METADATA", name)
+                    if match and member.isfile():
+                        pip_versions.add(match[1])
+    if not inventories or inventories[-1]["packages"] != runtime:
+        raise ValueError("Distributed APK inventory differs from the installed one for " + image)
+    return inventories, sorted(pip_versions)
 
 
 def main():
@@ -113,15 +152,22 @@ def collect(args, root):
                                  for name, image in images.items()}}
     metadata["alpinePackages"] = {}
     metadata["alpineReleases"] = {}
+    metadata["alpineLayers"] = {}
+    metadata["distributedPip"] = {}
     recipes = set()
     for name, image in images.items():
         release = docker(image, "cat", "/etc/alpine-release").decode().strip()
         if not release.startswith("3.24."):
             raise ValueError("The source collector requires the declared Alpine 3.24 runtime: " + name)
         metadata["alpineReleases"][name] = release
-        apk = list(paragraphs(docker(image, "cat", "/lib/apk/db/installed").decode()))
-        metadata["alpinePackages"][name] = [{key: row.get(key) for key in ("P", "V", "L", "o", "c")} for row in apk]
-        recipes.update((row["o"], row["c"]) for row in apk if row.get("o"))
+        runtime = apk_inventory(docker(image, "cat", "/lib/apk/db/installed").decode())
+        metadata["alpinePackages"][name] = runtime
+        layers, pip = distributed_layers(getattr(args, name + "_archive"), image,
+                                         metadata["imageContent"][name], runtime)
+        metadata["alpineLayers"][name] = layers
+        metadata["distributedPip"][name] = pip
+        for layer in layers:
+            recipes.update((row["o"], row["c"]) for row in layer["packages"] if row.get("o"))
     for origin, commit in sorted(recipes):
         # Alpine's official GitHub mirror serves automated downloads without
         # GitLab's runner-blocking HTTP 418 challenge. Keep the installed commit.
@@ -163,11 +209,11 @@ def collect(args, root):
                     raise RuntimeError("Alpine recipe file checksum mismatch: " + filename)
             else:
                 try:
-                    fetch(f"https://distfiles.alpinelinux.org/distfiles/v3.24/{filename}", f"alpine/distfiles/{filename}", digest, "sha512")
+                    fetch(f"https://distfiles.alpinelinux.org/distfiles/v3.24/{filename}", f"alpine/distfiles/{digest}/{filename}", digest, "sha512")
                 except HTTPError as error:
                     if error.code != 404:
                         raise
-                    fetch(f"https://distfiles.alpinelinux.org/distfiles/edge/{filename}", f"alpine/distfiles/{filename}", digest, "sha512")
+                    fetch(f"https://distfiles.alpinelinux.org/distfiles/edge/{filename}", f"alpine/distfiles/{digest}/{filename}", digest, "sha512")
 
     release = docker(args.app, "cat", "/opt/java/openjdk/release").decode()
     metadata["javaRelease"] = release
@@ -187,7 +233,8 @@ def collect(args, root):
                               for row in json.loads(docker(args.holmes, executable, "-c", python_inventory))})
     metadata["holmesPythonPackages"] = holmes_packages
     wheel_only = {("Events", "0.5"), ("sqlalchemy_pytds", "1.0.2")}
-    for name, version in sorted({tuple(row) for row in packages} | set(holmes_packages)):
+    pip_sources = {("pip", version) for versions in metadata["distributedPip"].values() for version in versions}
+    for name, version in sorted({tuple(row) for row in packages} | set(holmes_packages) | pip_sources):
         info = json.loads(fetch(f"https://pypi.org/pypi/{name}/{version}/json", f"indexes/pypi-{name}-{version}.json"))
         source = next((row for row in info["urls"] if row["packagetype"] == "sdist"), None)
         if source is None and (name, version) in wheel_only:

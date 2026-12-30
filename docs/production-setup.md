@@ -129,7 +129,11 @@ sh scripts/release.sh
 
 晋级前在受控目录核对附件摘要、`candidate-SHA256SUMS` 和 `build-index.json` 中的提交、运行、尝试编号、证书与密文摘要。用 `openssl cms -decrypt -binary -inform DER -in build-reports.cms -recip public.pem -inkey receiver.pem -out reports.tar.gz` 解密。核对每个成员的 SHA-256、`run.json` 的平台、镜像身份、复制记录、工具与数据库时间，以及三份原始报告与 `candidate-metadata.json` 的一致性。原件可能含敏感匹配，禁止上传明文或放进构建目录。逐项检查公告、许可和对应源码，采用可用修复并复验，保留不适用证据和暂时无法修复的风险。缺少必要报告、身份不符或已有门禁失败时停止晋级。
 
-检查同一提交所需 CI 及候选复核结果后，再次触发并填写成功候选运行 ID。填写即会推送镜像，`stage_release` 仅控制是否准备发行草稿。晋级时加载原镜像，核对 config 摘要和有序解压层，推送完整提交号及 `v版本` 两个标签，不覆盖同标签的不同内容、不重新构建。随后实际拉取默认 Compose 镜像并运行离线闭环。
+同一提交所需 CI、候选和对应源复核通过后，先以该提交和版本标签建立 GitHub 预发布。用版本说明准备正文，注明镜像尚未晋级。上传候选的 `causelume-v<版本>-third-party-sources.zip` 和 `source-manifest.json`，核对匿名下载的摘要。附件覆盖三份镜像所有分发层中的 Alpine 配方和补丁，包括后续升级替换的旧版本。核对 `alpineLayers`、`distributedPip` 和最终运行环境的区别。
+
+再次触发并填写成功候选运行 ID。工作流在推送镜像前检查版本标签、公开预发布状态和两个对应源附件的匿名下载摘要。`stage_release` 控制是否在晋级验收通过后追加项目源代码 ZIP、`images.json` 和 `SHA256SUMS`。追加前复查发行 ID、标签提交与两个源附件，追加后核对五个附件的摘要。检查所有附件和镜像后，将同一预发布转为正式发行并恢复版本说明。禁止覆盖已有附件或移动标签。
+
+晋级时加载原镜像，核对 config 摘要和有序解压层，推送完整提交号及 `v版本` 两个标签，不覆盖同标签的不同内容、不重新构建。随后实际拉取默认 Compose 镜像并运行离线闭环。
 
 发布包为 `causelume-app`、`causelume-agent` 和 `causelume-holmes`，均位于 `ghcr.io/wangjinyangx`。维护者将对应源码及校验材料随版本 Release 发布，以 `images.json` 关联实际镜像，完成公开获取、真实接入及约定日常环境验收。普通使用者直接获取已发布版本，不需要执行这段流程。若另有经确认的私有目标，其访问权限与登录要求另行核对；不改变既定公开包的可见性。
 

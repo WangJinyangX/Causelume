@@ -17,8 +17,10 @@ and verify it against
 [v1.4.0 SHA256SUMS](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/SHA256SUMS).
 
 The bundle's `manifest.json` binds the collected sources to the actual app, agent and Holmes image IDs and records each download URL, size, SHA-256, and available
-upstream checksum. It includes Alpine recipes and patches at each image's installed package
-source commit plus checksum-verified distfiles, the Temurin OpenJDK
+upstream checksum. It includes Alpine recipes and patches for the package versions in every
+distributed layer, including versions replaced during a later upgrade. The manifest lists these
+inventories separately from the final runtime and records pip distributions retained in lower layers.
+The bundle includes distfiles grouped by SHA-512, the Temurin OpenJDK
 source and build scripts at their recorded commits, CPython source, and the
 Java/Python application dependencies' source archives. For Holmes it also includes the exact upstream HolmesGPT snapshot and its third-party runtime sources. `SHA256SUMS` in the same
 release checks both source ZIPs. The archive is provided with the binary release
