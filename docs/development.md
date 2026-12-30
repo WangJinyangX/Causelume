@@ -62,3 +62,5 @@ python scripts/verify_candidate.py
 ## 更新调查服务依赖
 
 使用 CPython 3.13（Linux 与 Windows x86-64、macOS）。在干净虚拟环境解析两个直接依赖 Flask 和 waitress，核对传递依赖版本、上游许可及 PyPI 发布文件摘要。更新同一份 [运行锁](../agent/requirements.txt)，保留 Ubuntu、Alpine、macOS 与 Windows 对应 wheel 的 SHA-256。使用上面的安装命令和 `python -m pip check` 复验。CI 对比 Ubuntu 安装清单与 Alpine 镜像中的实际包清单，发布时再从镜像收集对应源码。锁文件也参与评测指纹，调整后请使用新的评测输出目录。
+
+[调查镜像](../agent/Dockerfile) 的 `python` 阶段先更新 Alpine 系统包，安装依赖和运行服务都基于这一层。`dependencies` 阶段按 SHA-256 校验 PyPI 发布的 pip 26.3.1 wheel，再按运行锁安装依赖。更新 pip 时请同时核对 wheel 地址、摘要和内置依赖。运行阶段只从安装阶段复制 `/opt/dependencies`，并移除基础镜像自带的 pip 和 ensurepip。验收时分别检查原始镜像、系统更新层、依赖安装层和运行镜像。
