@@ -65,10 +65,11 @@ def verify():
     args = ["docker", "compose", "--env-file", os.devnull, "-p", project, "-f", str(manifest)]
     env = {**os.environ, "CONTRACT_ALERT_TOKEN": "contract-alert-token"}
     try:
-        subprocess.run([*args, "up", "--abort-on-container-exit", "--exit-code-from", "app"], env=env,
+        subprocess.run([*args, "build", "app"], env=env, check=True, timeout=300)
+        subprocess.run([*args, "up", "--no-build", "--abort-on-container-exit", "--exit-code-from", "app"], env=env,
                        check=True, timeout=180)
     finally:
-        subprocess.run([*args, "down", "--volumes"], env=env, check=True)
+        subprocess.run([*args, "down", "--volumes", "--rmi", "local"], env=env, check=True)
 
 
 if __name__ == "__main__":
