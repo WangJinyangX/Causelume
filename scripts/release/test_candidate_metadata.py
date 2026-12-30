@@ -39,7 +39,7 @@ def archive(path, component, revision=SOURCE, *, source_ci=False):
 
 
 def report(component, identity):
-    return {"SchemaVersion": 2, "Trivy": {"Version": "0.76.2"}, "ArtifactType": "container_image",
+    return {"SchemaVersion": 2, "Trivy": {"Version": "0.77.0"}, "ArtifactType": "container_image",
             "ArtifactName": f"/scan/{component}.tar", "Metadata": {"ImageID": identity["configDigest"],
             "DiffIDs": identity["diffIds"], "ImageConfig": {"Env": ["synthetic-private-value"]}},
             "Results": [{"Target": "synthetic-private-target", "Class": "os-pkgs", "Type": "alpine",
