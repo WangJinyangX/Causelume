@@ -24,8 +24,8 @@ from verify_teams import exercise as exercise_teams
 
 ROOT = Path(__file__).resolve().parents[1]
 OBS = ROOT / "deploy/observability"
-AM = "prom/alertmanager@sha256:e9733bafb1bdef9b00e25a21f8f99dc26a22224bf16641ad754d1649f4c3357a"
-MAIL = "axllent/mailpit@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231"
+AM = "prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36"
+MAIL = "axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721"
 RUNTIME = "eclipse-temurin:21-jre-alpine-3.24@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70"
 CADDY = "caddy:2.11.9-alpine@sha256:71d41fe4b1ae92a058abc87afe614178b996d8a6b96d0f4c71ae30606e5927e3"
 V9_APP = "ghcr.io/wangjinyangx/causelume-app@sha256:208e871f0fd10ebdbd903bc244c9196271d74b11da45a12db21c891a5036ef17"

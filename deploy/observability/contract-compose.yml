@@ -6,7 +6,7 @@ services:
     volumes: ["example-log:/var/log/causelume"]
     networks: [contract]
   prometheus:
-    image: prom/prometheus@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     volumes:
       - ${CONTRACT_PROM_CONFIG:?}:/etc/prometheus/prometheus.yml:ro
       - ./service-alerts.yml:/etc/prometheus/service-alerts.yml:ro
@@ -14,14 +14,14 @@ services:
     ports: ["127.0.0.1::9090"]
     networks: [contract]
   loki:
-    image: grafana/loki@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28
+    image: grafana/loki@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     command: ["-config.file=/etc/loki/contract.yaml"]
     volumes: ["./loki.yml:/etc/loki/contract.yaml:ro"]
     tmpfs: ["/loki:mode=1777"]
     ports: ["127.0.0.1::3100"]
     networks: [contract]
   alloy:
-    image: grafana/alloy@sha256:8ab871206bd2d8f89277f53abffee5f452a293980788d52f85fa183a87a505a4
+    image: grafana/alloy@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
     command: ["run", "--disable-reporting", "/etc/alloy/config.alloy", "--storage.path=/tmp/alloy"]
     volumes: ["./config.alloy:/etc/alloy/config.alloy:ro", "example-log:/var/log/causelume:ro"]
     networks: [contract]

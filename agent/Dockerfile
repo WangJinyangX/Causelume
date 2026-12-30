@@ -8,9 +8,11 @@ RUN python -m pip --disable-pip-version-check install --no-cache-dir --no-deps -
     'https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl#sha256=5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb' && \
     python -m pip --disable-pip-version-check install --no-cache-dir --require-hashes --only-binary=:all: --target /opt/dependencies -r /tmp/requirements.txt
 
-FROM python AS runtime
+FROM python AS stdlib
 # Dependencies are installed during the build, so the runtime can omit pip.
 RUN python -m pip uninstall --yes pip && rm -r /usr/local/lib/python3.13/ensurepip
+
+FROM stdlib AS runtime
 ENV PYTHONPATH=/opt/dependencies PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 BIND_HOST=0.0.0.0
 WORKDIR /app
 COPY --from=dependencies /opt/dependencies /opt/dependencies

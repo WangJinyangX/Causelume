@@ -1,14 +1,18 @@
 services:
   alertmanager:
-    image: prom/alertmanager@sha256:39d8bb3966c694a124428a3a88fbcffd40bd069129ecd47c059f8a3f17c55f3b
+    image: prom/alertmanager@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     command: ["--config.file=/etc/alertmanager/config.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
     secrets: [ALERTMANAGER_TOKEN]
     volumes: ["./alertmanager.yml:/etc/alertmanager/config.yml:ro"]
     tmpfs: ["/alertmanager:mode=1777"]
     networks: [contract]
   app:
-    image: python:3.13-slim@sha256:09a17cad02668ae61ece136b4fd36ac3849e14f670ebedb637ea3e15580525bc
-    command: ["python", "-u", "/contract/verify_alertmanager.py", "--receiver"]
+    build:
+      context: ../..
+      dockerfile: agent/Dockerfile
+      target: stdlib
+    user: "65532:65532"
+    command: ["python", "-I", "-S", "-u", "/contract/verify_alertmanager.py", "--receiver"]
     volumes: ["../../agent/verify_alertmanager.py:/contract/verify_alertmanager.py:ro"]
     networks: [contract]
 networks:
