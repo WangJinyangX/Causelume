@@ -63,11 +63,15 @@ class InvestigationTests(unittest.TestCase):
         self.assertEqual([e["source"] for e in diagnosis.json["evidence"]],
                          ["checkout:/metrics", "checkout:/logs"])
         self.assertIn(failure.json["id"], diagnosis.json["evidence"][1]["detail"])
+        self.assertIn("pool_exhausted", diagnosis.json["possibleCause"])
+        self.assertNotIn("连接池", diagnosis.json["possibleCause"])
+        self.assertIn("池的类型", diagnosis.json["uncertainty"])
         self.toggle(False)
         self.assertEqual(self.demo.get("/checkout").status_code, 200)
         healthy = self.run_task().json
         self.assertEqual(len(healthy["evidence"]), 1)
         self.assertIn("未发现 5xx", healthy["possibleCause"])
+        self.assertIn("无法确认持续恢复", healthy["uncertainty"])
 
     def test_no_write_privilege_and_input_validation(self):
         self.assertEqual(self.agent.post("/investigate").status_code, 401)

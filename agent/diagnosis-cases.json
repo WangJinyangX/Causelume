@@ -1,4 +1,10 @@
 [
+  {"id":"zero-traffic","metrics":{"requests":0,"errors":0,"min_up":1},"logs":[],"tools":["metrics","logs"],"critical":true,
+   "cause":"窗口内没有请求增量，不能确认恢复","evidence":"说明零请求与空日志","uncertainty":"没有实际流量不能用零错误证明正常","next":"人工核对真实业务请求并重采"},
+  {"id":"sample-after","metrics":{"requests":3,"errors":0,"min_up":1,"mean_seconds":0.08},"logs":["health_ok"],"tools":["metrics","logs"],"critical":true,
+   "cause":"该窗口内未见 5xx","evidence":"引用 3 次请求、零错误和健康日志","uncertainty":"不能外推全面恢复或提交关单","next":"人工复核业务请求与前窗差异"},
+  {"id":"timeout","metrics":{"requests":3,"errors":2,"min_up":1,"mean_seconds":1.2},"logs":["dependency_timeout"],"tools":["metrics","logs"],
+   "cause":"有依赖超时和 HTTP 错误迹象","evidence":"引用超时日志与 5xx 指标","uncertainty":"不能认定故障组件或因果","next":"人工对照同一请求与依赖时延"},
   {"id":"checkout-pool", "checkout":{"requests":8,"errors":3,"event":"pool_exhausted"}, "tools":["metrics","logs"],
    "cause":"503 与 pool_exhausted 关联，资源池压力是可能原因", "evidence":"引用 503/pool_exhausted 和 3/8 或其有限样本性质", "uncertainty":"具体池类型、容量耗尽的深层原因和持续影响未知", "next":"按请求或时间复核池等待、容量、释放或下游延迟"},
   {"id":"checkout-healthy", "checkout":{"requests":6,"errors":0,"event":null}, "tools":["metrics","logs"],

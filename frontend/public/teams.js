@@ -1,4 +1,5 @@
 import { esc, label } from "./views.js";
+import { comparisonForm } from "./incident-views.js";
 
 const button = (op, text) => '<button data-op="' + op + '">' + text + '</button>';
 
@@ -30,6 +31,7 @@ export function collaborationPage(data) {
   return '<p><a href="#collaboration">返回协作工单</a></p><div class="head"><h1>#' + t.id + ' ' + esc(t.title) +
     '</h1>' + (t.status === "CLOSED" ? "" : button("collabNote", "添加协作留言")) + '</div><p>' +
     esc(label(t.status)) + ' · ' + esc(t.priority) + '</p><section class="panel"><div class="pad"><h2>共享调查</h2>' +
+    comparisonForm(t.tasks) +
     (t.tasks.length ? '<ul>' + t.tasks.map(task => '<li><a href="#tasks/' + task.id + '">调查 #' + task.id +
       '</a> ' + esc(task.summary) + '</li>').join("") + '</ul>' : '<p>暂无共享调查。</p>') +
     '<h2>协作留言</h2>' + (t.notes.length ? '<ul>' + t.notes.map(note =>

@@ -83,6 +83,14 @@ def exercise(origin, admin, keys, enrolled, wait_for, browser_script):
     a.call(f"/api/tickets/{other_ticket}", expected=(404,))
     a.call(f"/api/tasks/{other_task}", expected=(404,))
     assert admin.call(path)["id"] == ticket and admin.call(f"/api/tickets/{other_ticket}")["id"] == other_ticket
+    admin.call(f"/api/tasks/compare?before={task}&after={other_task}", expected=(404,))
+    a.call(f"/api/tasks/compare?before={task}&after={task}", expected=(400,))
+    second = a.call("/api/tasks", {"ticketId": ticket, "requestId": str(uuid4()),
+                    "windowStart": start.isoformat(), "windowEnd": now().isoformat()})["id"]
+    done = wait_for("second team investigation", lambda: a.call(f"/api/tasks/{second}"),
+                    lambda item: item["status"] in ("SUCCEEDED", "FAILED"))
+    assert done["status"] == "SUCCEEDED", done["error"]
+    compare = f"/api/tasks/compare?before={task}&after={second}"
     fake = {"status": "firing", "fingerprint": "cross-team-test", "startsAt": now().isoformat(), "labels": events[0]["labels"]}
     webhook = "/api/integrations/alertmanager/beta"
     admin.call(webhook, {"alerts": [fake]}, token=keys["ALERTMANAGER_ALPHA_TOKEN"], expected=(401,))
@@ -109,6 +117,9 @@ def exercise(origin, admin, keys, enrolled, wait_for, browser_script):
     other = a.call("/api/tickets", {"serviceId": sid, "requestId": str(uuid4()), "title": "Unshared ticket"})
     invite = a.call(path + "/invites", {"username": "beta", "taskIds": [task]})["id"]
     assert b.call(path)["collaboration"] and b.call(f"/api/tasks/{task}")["result"]
+    b.call(f"/api/tasks/{second}", expected=(404,))
+    b.call(compare, expected=(404,))
+    b.call(f"/api/tasks/compare?before={second}&after={task}", expected=(404,))
     assert any(n["inviteId"] == invite and n["mailStatus"] == "PENDING" for n in b.call("/api/notifications")["items"])
     b.call(path + "/export", {}, expected=(403,))
     b.call(f"/api/tickets/{other['id']}", expected=(404,))
@@ -124,6 +135,15 @@ def exercise(origin, admin, keys, enrolled, wait_for, browser_script):
     b.call(f"/api/tasks/{task}", expected=(404,))
     if browser_script:
         browser(browser_script, b, ticket, "revoked")
+    shared = a.call(path + "/invites", {"username": "beta", "taskIds": [task, second]})["id"]
+    pair = b.call(compare)
+    assert not pair["comparable"] and pair["reasons"] and not pair["deltas"]
+    for side, task_id in (("before", task), ("after", second)):
+        assert pair[side] == b.call(f"/api/tasks/{task_id}")
+    if browser_script:
+        browser(browser_script, b, ticket, "pair")
+    a.call(path + f"/invites/{shared}/revoke", {})
+    b.call(compare, expected=(404,))
     print("PASS real-account collaboration, shared evidence, revocation and queued notification permission", flush=True)
     alpha, _, _, alpha_settings = teams["alpha"]
     successor = admin.call("/api/users", {"username": "joiner", "password": keys["APP_OPERATOR_PASSWORD"],

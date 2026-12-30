@@ -9,7 +9,7 @@ import time
 import uuid
 
 
-POSTGRES_IMAGE = "postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35"
+POSTGRES_IMAGE = "postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0"
 
 
 def run(*args, **kwargs):

@@ -69,6 +69,6 @@ python agent/verify_observability.py
 python agent/verify_alertmanager.py
 ```
 
-第一个 Docker 验收创建独立项目并构建 Spring Boot 示例，使用在回环地址随机分配的测试端口读取真实 Prometheus 与 Loki。六类场景和事实判据在 `agent/evaluation-cases.json`。程序逐项检查不可抓取、5xx、慢请求、依赖拒绝连接、无数据、日志注入。采集使用实际 Micrometer、Prometheus、Alloy、Loki，分析使用离线规则。
+第一个 Docker 验收创建独立项目并构建 Spring Boot 示例，使用在回环地址随机分配的测试端口读取真实 Prometheus 与 Loki。七类场景和事实判据在 `agent/evaluation-cases.json`。程序逐项检查不可抓取、5xx、慢请求、依赖拒绝连接、已连接后的读取超时、无数据、日志注入。采集使用实际 Micrometer、Prometheus、Alloy、Loki，分析使用离线规则。
 
-第二个 Docker 验收用生产 Alertmanager 配置连接隔离网络内的捕获器，核对真实 HTTP 请求的 Bearer、路径、状态和指纹。它覆盖告警投递协议；Java webhook 的鉴权、幂等与派工另外由后端测试验证。两个脚本都使用独立随机项目名，只回收各自的临时容器、卷与网络。六场景验收的就绪等待最多 100 秒，每个样本的观测轮询最多 25 秒，慢请求、网络读取和构建另计。CI 建议为首次镜像/依赖下载预留独立任务超时；Alertmanager 黑盒运行上限为 180 秒。
+第二个 Docker 验收用生产 Alertmanager 配置连接隔离网络内的捕获器，核对真实 HTTP 请求的 Bearer、路径、状态和指纹。它覆盖告警投递协议；Java webhook 的鉴权、幂等与派工另外由后端测试验证。两个脚本都使用独立随机项目名，只回收各自的临时容器、卷与网络。七场景验收的就绪等待最多 100 秒，每个样本的观测轮询最多 25 秒，慢请求、网络读取和构建另计。CI 建议为首次镜像/依赖下载预留独立任务超时；Alertmanager 黑盒运行上限为 180 秒。

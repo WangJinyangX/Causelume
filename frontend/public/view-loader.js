@@ -80,6 +80,7 @@ export async function loadView(page, id, params, { me, teams, activeTeam, demo, 
         ticket,
         tasks: related.items,
         relatedTotal: related.total,
+        demo,
         managesTicket,
         invites,
       };
@@ -91,6 +92,10 @@ export async function loadView(page, id, params, { me, teams, activeTeam, demo, 
           request(scoped("/services")),
         ]);
         return { ...state, page, services };
+      }
+      if (params.has("after") && !demo) {
+        const comparison = await request("/tasks/compare?" + new URLSearchParams({ before: id, after: params.get("after") }));
+        return { ...state, comparison, task: comparison.before };
       }
       const task = await request("/tasks/" + encodeURIComponent(id));
       const ticket = await request("/tickets/" + task.ticketId);

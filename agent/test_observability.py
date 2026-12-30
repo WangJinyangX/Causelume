@@ -81,6 +81,19 @@ class ObservabilityTests(unittest.TestCase):
         self.assertIn("[300000ms]", self.args["metric"]["query"])
         self.assertEqual(value["usage"]["costUsd"], 0)
 
+    def test_same_id_changed_endpoint_is_a_different_source(self):
+        def freeze():
+            result = self.app().post("/investigate", json=self.body, headers=auth("fixture-agent"))
+            self.assertEqual(result.status_code, 200)
+            self.assertNotIn(self.url, result.text)
+            return result.json["sourceFingerprint"]
+
+        original = freeze()
+        self.profile["loki"]["url"] = self.url + "/"
+        self.assertEqual(original, freeze())
+        self.profile["loki"]["url"] = self.enterContext(http_service(self.source))
+        self.assertNotEqual(original, freeze())
+
     def test_registered_credentials_require_https(self):
         endpoint = self.profile["prometheus"]
         endpoint["secretFile"] = str(self.token_file)

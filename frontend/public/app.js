@@ -245,6 +245,42 @@ async function render() {
     }
     for (const segment of main.querySelectorAll(".track [data-count]"))
       segment.style.flexGrow = segment.dataset.count;
+    const compare = main.querySelector("form[data-compare]");
+    if (compare) {
+      const { before, after } = compare.elements;
+      const validate = () => after.setCustomValidity(before.value === after.value ? "请选择不同的调查" : "");
+      compare.onchange = validate;
+      const older = compare.querySelector('button[type="button"]');
+      let nextPage = 2;
+      if (older) older.onclick = async () => {
+        older.disabled = true;
+        const message = compare.querySelector('[role="status"]');
+        message.textContent = "";
+        try {
+          const result = await request("/tasks/page?ticketId=" + ticket.id + "&size=20&page=" + nextPage);
+          if (!isCurrentView()) return;
+          const known = new Set(Array.from(before.options, o => o.value));
+          for (const item of result.items) {
+            if (item.status !== "SUCCEEDED" || known.has(String(item.id))) continue;
+            for (const field of [before, after]) field.add(new Option("调查 #" + item.id, item.id));
+          }
+          if (known.size < 2 && before.length > 1) before.selectedIndex = 1;
+          validate();
+          compare.querySelector('[type="submit"]').disabled = before.length < 2;
+          if (nextPage * result.size >= result.total) older.remove();
+          nextPage++;
+          if (before.length === known.size) message.textContent = "本页没有更早的成功调查";
+        } catch (e) {
+          message.textContent = e.message;
+        } finally {
+          older.disabled = false;
+        }
+      };
+      compare.onsubmit = e => {
+        e.preventDefault();
+        location.hash = "tasks/" + before.value + "?after=" + after.value;
+      };
+    }
     const filters = main.querySelector("form[data-filter]");
     if (filters)
       filters.onsubmit = (e) => {

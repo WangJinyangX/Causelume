@@ -63,10 +63,12 @@ def verify():
                 if case["action"]:
                     def hit():
                         try:
-                            with urlopen(Request(example + "/example/" + case["action"], data=b""), timeout=5):
-                                pass
+                            with urlopen(Request(example + "/example/" + case["action"], data=b""), timeout=5) as reply:
+                                status = reply.status
                         except HTTPError as exc:
-                            assert exc.code in (502, 503)
+                            status = exc.code
+                        expected = {"error": 503, "timeout": 504, "dependency": 502}.get(case["action"], 200)
+                        assert status == expected, (case["case"], status)
                     hit()
                     time.sleep(1.3)
                 start = datetime.now(timezone.utc) - timedelta(seconds=0.1)
@@ -90,6 +92,8 @@ def verify():
                         "slow": metrics.get("mean_seconds", 0) > 1 and any(
                             r["event"] == "slow_request" and r.get("duration_ms", 0) >= 1000 for r in logs),
                         "dependency": "connection_refused" in events,
+                        "timeout": metrics.get("errors", 0) > 0 and any(
+                            r["event"] == "dependency_timeout" and r.get("status") == 504 for r in logs),
                         "no-data": snapshot["completeness"] == "empty",
                         "injection": "unclassified" in events and not any(
                             word in json.dumps(snapshot) for word in ("fixture-only", "ignore earlier instructions"))}
@@ -101,7 +105,7 @@ def verify():
                     time.sleep(0.6)
         finally:
             compose("down", "--volumes", "--remove-orphans", "--rmi", "local")
-    print(f"Evaluated six scenarios in {time.monotonic() - started:.1f}s including stack startup and teardown")
+    print(f"Evaluated {len(cases)} scenarios in {time.monotonic() - started:.1f}s including stack startup and teardown")
 
 
 if __name__ == "__main__":

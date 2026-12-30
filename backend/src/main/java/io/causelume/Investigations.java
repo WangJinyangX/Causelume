@@ -73,6 +73,22 @@ class Investigations {
         return task;
     }
 
+    @GetMapping("/compare") @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public Object compare(@RequestParam long before,@RequestParam long after,HttpServletRequest req) {
+        // Authorize both reads in one snapshot, before disclosing any relationship or task state.
+        var first=get(before,req);
+        var second=get(after,req);
+        if(!first.get("ticketId").equals(second.get("ticketId"))) throw new Problem(404,"记录不存在");
+        if(before==after) throw new Problem(400,"请选择两次不同的调查");
+        if(!"SUCCEEDED".equals(first.get("status")) || !"SUCCEEDED".equals(second.get("status")))
+            throw new Problem(409,"只能对照两次成功的调查");
+        return EvidenceComparison.compare(first,second,binding(before),binding(after));
+    }
+
+    private Map<String,Object> binding(long id) {
+        return store.one("select source_id,service_label,environment,team_label,window_start,window_end from tasks where id=?",id);
+    }
+
     private Map<String,Object> internalResult(long id) {
         return result(store.one(SELECT+" where id=?",id));
     }

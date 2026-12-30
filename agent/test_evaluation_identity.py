@@ -21,6 +21,7 @@ class EvaluationIdentityTests(unittest.TestCase):
             "agent/holmes-observations.yaml",
             "agent/investigator.py",
             "agent/observability.py",
+            "agent/skywalking.py",
             "agent/requirements.txt",
             "deploy/holmes/Dockerfile",
             "deploy/holmes/read_frozen.py",

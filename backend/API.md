@@ -69,11 +69,16 @@ Web 页面和 `/api` 同源。带请求体的 POST 使用 `application/json`。�
 | GET /api/services/{id}/metrics 或 /logs | 按团队权限读取 Checkout 示例证据。服务停用时返回 409，未绑定 Checkout 示例源时返回 422，可改用调查结果查看证据 |
 | POST /api/tasks | `ticketId`、`requestId`（UUID）。已分派或处理中的工单由负责人或平台管理员发起，创建时返回 `PENDING`。后台任务保存本次数据源、服务标签、环境、适用团队标识和窗口 |
 | GET /api/tasks 或 /api/tasks?ticketId={id} | 读取授权范围内的近期任务摘要。完整结果使用 `GET /api/tasks/{id}` |
+| GET /api/tasks/compare?before={id}&after={id} | 并排读取同一工单的两次成功调查。分别按任务详情权限检查，跨工单或任一不可读返回 404，重复编号返回 400，未成功返回 409。协作者只能对照当前邀请已分享的两项，撤权后重新读取失效。 |
 | POST /api/tasks/{id}/feedback | 已结束任务由平台管理员或工单负责人提交一次 `feedback`（最多 2000 字符），可附 `rating`（`HELPFUL`、`PARTIAL` 或 `UNHELPFUL`）。详情将评级返回为 `feedbackRating`。冲突返回 409 |
 
 同一工单只能有一个等待中或运行中的任务。请求标识归属发起账号，重投时返回原任务。每次调查经 PENDING → RUNNING → SUCCEEDED 或 FAILED；失败留存原因。单实例工作者在事务外调用 Python，重启后接续 PENDING、标记遗留 RUNNING 为 FAILED，避免重复调用模型。
 
 可选的 windowStart、windowEnd 必须同时提供且含时区；省略时由服务端选择窗口。输入时间先四舍五入到微秒，再校验、存储和比较重投内容，与数据库原有精度转换一致；规范化后的窗口必须大于零且不超过一小时。同一 requestId 的窗口在微秒精度不同则返回 409。
+
+对照响应的 `before`、`after` 与各自详情可见字段相同。两份快照须分别符合任务绑定，数据源编号、服务、环境、团队、查询语句和实际窗口长度相同，前窗结束不得晚于后窗开始。以毫秒精度的 `effectiveRange` 为准。近期快照、未来或截短窗口、采样错误、截断、缺日志、缺指标和零请求等返回 `comparable=false`、`reasons` 及空 `deltas`。可比时 `deltas` 为后窗减前窗的各项数值，5xx 增量变化不等于错误率变化。此查询只读，不能代替人工 VERIFY 或关闭复盘。
+
+数据源编号相同也要核对冻结时的观测端点指纹 `sourceFingerprint`。端点变化或旧快照缺少指纹时只可并排查看。指纹不包含凭据，不能识别同一地址背后的存储替换。
 
 Java 使用服务端 `AGENT_TOKEN` 认证，向 Agent 的 `POST /investigate` 发送以下字段。业务调用方只需按上面的 `POST /api/tasks` 契约提交，不能自行指定数据源、团队标签或模型授权。
 

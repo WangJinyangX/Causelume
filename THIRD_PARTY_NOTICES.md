@@ -17,7 +17,7 @@
 | 组件（本次解析版本） | 上游许可证与来源 |
 |---|---|
 | Spring Boot 4.1.2（含 jarmode-tools）、Spring Framework 7.0.10、Spring Security Crypto 7.1.2 | [Apache-2.0](https://github.com/spring-projects/spring-boot/blob/v4.1.2/LICENSE.txt) |
-| Tomcat Embed 11.0.29、Log4j 2.25.5、Commons Codec 1.21.0、Commons Logging 1.3.6 | Apache-2.0；各依赖自带 LICENSE/NOTICE |
+| Tomcat Embed 11.0.30、Log4j 2.25.5、Commons Codec 1.21.0、Commons Logging 1.3.6 | Apache-2.0；各依赖自带 LICENSE/NOTICE |
 | Jackson Core/Databind 3.1.7、Annotations 2.21、SnakeYAML 2.6 | Apache-2.0 |
 | Flyway Core/PostgreSQL/CockroachDB 13.12.0、HikariCP 7.0.2 | Apache-2.0 |
 | Micrometer 1.17.2、Prometheus Metrics 1.7.0、JSpecify 1.0.1 | Apache-2.0 |
@@ -50,7 +50,7 @@ Compose 引用的独立上游服务镜像不包含在源码附件中，也不由
 | [Caddy](https://github.com/caddyserver/caddy/blob/master/LICENSE)、[Trivy](https://github.com/aquasecurity/trivy/blob/main/LICENSE) | Apache-2.0 |
 | [Mailpit](https://github.com/axllent/mailpit/blob/develop/LICENSE) | MIT |
 | [PostgreSQL](https://www.postgresql.org/about/licence/) | PostgreSQL License |
-| [restic](https://github.com/restic/restic/blob/master/LICENSE) | BSD-2-Clause |
+| [restic 0.20.0](https://github.com/restic/restic/blob/v0.20.0/LICENSE) | BSD-2-Clause |
 | Python、Maven、Eclipse Temurin、Alpine/Ubuntu 基础镜像 | 按各发行版、运行时及所含软件包许可证使用 |
 
 对这些独立组件进行修改、重新打包或转售时，应重新核对对应版本的源码与分发义务，尤其是 Loki 的 AGPL 条款。本文件记录当前依赖与发布边界，不将独立服务重新授权为 MIT。
