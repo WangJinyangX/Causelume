@@ -59,8 +59,8 @@ Compose 引用的独立上游服务镜像不包含在源码附件中，也不由
 
 app 基于固定摘要的 Eclipse Temurin 21 JRE / Alpine 3.24，agent 基于固定摘要的 CPython 3.13 / Alpine 3.24。镜像随附本项目 LICENSE、本说明及 [对应源码说明](deploy/licenses/SOURCES.md)，位于 `/usr/share/causelume/licenses/`；保留 Temurin legal、Alpine 组件来源与许可记录、CPython LICENSE 和 Python dist-info 许可证。
 
-镜像版本对应的 Release 同时提供 `causelume-v<版本>-third-party-sources.zip`，包括三张镜像各自实际运行版本的 Alpine 精确 commit 构建配方/补丁及校验后的上游源码、Temurin 和 CPython 源码及应用依赖源包。`manifest.json` 记录镜像 ID、实际组件版本、下载来源与文件摘要；Release 的 SHA256SUMS 校验附件。原始许可、版权与构建脚本随对应源包保留。该附件由 `scripts/release/collect_image_sources.py` 从最终候选镜像采集；精确源版本缺失或摘要不符会阻止镜像发布，不用新版本源码替代旧二进制对应源码。
+镜像版本对应的 Release 同时提供 `causelume-v<版本>-third-party-sources.zip`，包括三张镜像所有分发层中各版本的 Alpine 精确 commit 构建配方/补丁及校验后的上游源码、Temurin 和 CPython 源码及应用依赖源包。`manifest.json` 记录镜像 ID、实际组件版本、下载来源与文件摘要；Release 的 SHA256SUMS 校验附件。原始许可、版权与构建脚本随对应源包保留。该附件由 `scripts/release/collect_image_sources.py` 从最终候选镜像采集；精确源版本缺失或摘要不符会阻止镜像发布，不用新版本源码替代旧二进制对应源码。
 
-Maven、pip 和前端 Playwright 仅用于构建/测试，不进入应用运行镜像。PostgreSQL、Prometheus/Loki 等独立服务由 Compose 拉取上游镜像，各自保留原许可。
+Maven、构建专用的 pip wheel 和前端 Playwright 只用于构建或测试。Agent 已卸载基础镜像自带的 pip，较早镜像层仍包含它。对应源附件按实际分发版本保留 pip 源码。PostgreSQL、Prometheus/Loki 等独立服务由 Compose 拉取上游镜像，各自保留原许可。
 
 Holmes 补丁镜像基于 [HolmesGPT 0.49.0](https://github.com/HolmesGPT/holmesgpt/blob/0.49.0/LICENSE)（Apache-2.0）。Causelume 新增冻结证据校验工具并更新镜像内的 Alpine 和 Python 依赖。发布镜像省略冻结证据工具未使用的 Argo CD、Helm 和 kubectl CLI。底层 HolmesGPT 源码、构建脚本及保留依赖的源与许可证随对应源码附件提供。

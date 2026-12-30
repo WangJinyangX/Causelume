@@ -38,6 +38,7 @@ jobs:
       - run: python scripts/release/test_candidate_metadata.py
       - run: python scripts/release/test_build_evidence.py
       - run: python scripts/release/test_java_source_materials.py
+      - run: python scripts/release/test_distributed_sources.py
       - run: mvn -B -f backend/pom.xml verify
       - uses: actions/setup-node@v7.1.0
         with:

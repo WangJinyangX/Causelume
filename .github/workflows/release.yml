@@ -11,7 +11,7 @@ on:
         required: false
         type: string
       stage_release:
-        description: "Upload verified release assets to a GitHub draft after promotion"
+        description: "Add verified image receipts and checksums to the source prerelease after promotion"
         default: false
         type: boolean
 permissions:
@@ -44,6 +44,7 @@ jobs:
           python scripts/release/test_candidate_metadata.py
           python scripts/release/test_build_evidence.py
           python scripts/release/test_java_source_materials.py
+          python scripts/release/test_distributed_sources.py
       - name: Initialize offline acceptance configuration
         run: python scripts/init_env.py
       - name: Verify image content identity parsing
@@ -217,6 +218,22 @@ jobs:
               actual = archive_identity(Path(name + '.tar'), 'ghcr.io/wangjinyangx/causelume-' + name + ':' + os.environ['GITHUB_SHA'])
               assert actual == expected, name
           PY
+      - name: Verify public corresponding sources before the first registry push
+        if: inputs.candidate_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag=v$(python -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
+          git fetch --no-tags --depth=1 origin "refs/tags/$tag"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$GITHUB_SHA"
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | python scripts/release/source_release.py "$tag")
+          echo "SOURCE_RELEASE_ID=$release_id" >> "$GITHUB_ENV"
+          for asset in "causelume-$tag-third-party-sources.zip" source-manifest.json; do
+            expected=$(sha256sum "candidate/$asset" | cut -d' ' -f1)
+            actual=$(curl -q --fail --silent --show-error --location --proto '=https' "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset" | sha256sum | cut -d' ' -f1)
+            test "$actual" = "$expected"
+          done
       - name: Push and record immutable references
         if: inputs.candidate_run_id != ''
         env:
@@ -305,7 +322,7 @@ jobs:
             -v "$PWD/agent/holmes-observations.yaml:/contract/holmes-observations.yaml:ro" \
             -v "$PWD/agent/holmes-models.yaml:/contract/holmes-models.yaml:ro" \
             "$image" /contract/verify.py
-      - name: Stage verified assets in the draft Release
+      - name: Attach remaining assets to the matching source prerelease
         if: inputs.candidate_run_id != '' && inputs.stage_release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -316,12 +333,22 @@ jobs:
           git archive --format=zip --prefix="Causelume-$version/" "$GITHUB_SHA" > "release-assets/causelume-$tag-source.zip"
           cp "candidate/causelume-$tag-third-party-sources.zip" candidate/source-manifest.json images.json release-assets/
           (cd release-assets && sha256sum -- *.zip *.json > SHA256SUMS)
-          if gh release view "$tag" --json isDraft --jq .isDraft > /tmp/release-state; then
-            test "$(cat /tmp/release-state)" = true
-          else
-            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Causelume $tag" --notes-file "docs/release-$version.md"
-          fi
-          gh release upload "$tag" release-assets/*
+          set -euo pipefail
+          check_release() {
+            git fetch --no-tags --depth=1 origin "refs/tags/$tag"
+            test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$GITHUB_SHA"
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | python scripts/release/source_release.py "$tag" --release-id "$SOURCE_RELEASE_ID" "$@"
+          }
+          check_release
+          for asset in "causelume-$tag-source.zip" images.json SHA256SUMS; do
+            existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq ".assets[] | select(.name == \"$asset\") | .digest")
+            if [ -n "$existing" ]; then
+              test "$existing" = "sha256:$(sha256sum "release-assets/$asset" | cut -d' ' -f1)"
+            else
+              gh release upload "$tag" "release-assets/$asset"
+            fi
+          done
+          check_release --complete
       - name: Stop the disposable acceptance stack
         if: always()
         run: |
