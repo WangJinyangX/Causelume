@@ -314,6 +314,17 @@ def manifest(root, jar, runtime, agent_runtime, backup_image, keys, app_image=No
         "mail": node(image=MAIL, ports=["127.0.0.1::8025"])}}
 
 
+def checked_image(container, expected=None):
+    ref, image_id = subprocess.check_output(
+        ["docker", "inspect", "--format", "{{.Config.Image}} {{.Image}}", container], text=True).split()
+    if (expected and ref != expected) or (not expected and "@sha256:" not in ref):
+        raise RuntimeError("Unexpected image reference for " + container)
+    actual = subprocess.check_output(["docker", "image", "inspect", "--format", "{{.Id}}", ref], text=True)
+    if image_id != actual.strip():
+        raise RuntimeError("Image changed for " + container)
+    return ref
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jar", type=Path, help="defaults to the current project versioned JAR")
@@ -323,10 +334,14 @@ def main():
     parser.add_argument("--agent-image", help="run the investigator from a locally available OCI candidate or published reference")
     parser.add_argument("--browser", action="store_true", help="include the real console using the installed Playwright browser")
     parser.add_argument("--v9-recovery", action="store_true", help="restore an encrypted v1.1.1 PostgreSQL backup and read it using the v1.1.1 image")
+    parser.add_argument("--example-image", help="prebuilt image from deploy/observability/example")
     parser.add_argument("--backup-image", help="prebuilt image from deploy/backup; defaults to building the source")
+    parser.add_argument("--image-receipt", type=Path, help="save pinned acceptance service references")
     args = parser.parse_args()
     if args.v9_recovery:
         args.app_image, args.agent_image = V9_APP, V9_AGENT
+    if args.image_receipt and not all((args.app_image, args.agent_image, args.backup_image, args.example_image)):
+        parser.error("--image-receipt requires all four prebuilt images")
     if not args.app_image:
         if args.jar is None:
             args.jar = candidate_jar(ROOT)
@@ -347,6 +362,8 @@ def main():
             config["services"]["restored-app"] = {**app, "profiles": ["recovery"], "ports": ["127.0.0.1::8080"],
                 "depends_on": {"restore-postgres": {"condition": "service_healthy"}},
                 "environment": {**app["environment"], "APP_DB_URL": "jdbc:postgresql://restore-postgres:5432/causelume"}}
+        if args.example_image:
+            config["services"]["example-service"] = {"image": args.example_image, "pull_policy": "never"}
         overlay.write_text(json.dumps(config))
         prom = root / "prometheus.yml"
         prom.write_text((OBS / "prometheus.yml").read_text().replace("10s", "1s").replace("4s", "900ms").replace(
@@ -394,6 +411,14 @@ def main():
               f"Candidate JAR SHA256 {hashlib.sha256(args.jar.read_bytes()).hexdigest()}", flush=True)
         try:
             compose("up", "-d")
+            if args.example_image:
+                checked_image(compose("ps", "-q", "example-service"), args.example_image)
+            if args.image_receipt:
+                refs = {service: checked_image(compose("ps", "-q", service)) for service in
+                        ("prometheus", "alertmanager", "loki", "alloy", "mail", "query-gateway", "postgres")}
+                for service in ("app", "migrate", "agent"):
+                    checked_image(compose("ps", "--all", "-q", service),
+                                  args.agent_image if service == "agent" else args.app_image)
             rights = compose("exec", "-T", "postgres", "psql", "-U", "causelume_owner", "-d", "causelume", "-Atc",
                              "select current_setting('server_version_num')::integer/10000,rolsuper,rolcreatedb,"
                              "rolcreaterole,has_schema_privilege(rolname,'public','CREATE') "
@@ -415,7 +440,17 @@ def main():
                 compose("build", "backup")
             run = ("run", "--rm", "-T")
             compose(*run, "--entrypoint", "restic", "backup", "--password-file", "/run/secrets/RESTIC_PASSWORD", "init")
-            compose(*run, "backup")
+            if args.image_receipt:
+                refs["restore-postgres"] = checked_image(compose("ps", "-q", "restore-postgres"))
+                backup = project + "-verified-backup"
+                compose("run", "-T", "--name", backup, "backup")
+                try:
+                    checked_image(backup, args.backup_image)
+                finally:
+                    subprocess.run(["docker", "rm", "-v", backup], check=True)
+                args.image_receipt.write_text(json.dumps(refs))
+            else:
+                compose(*run, "backup")
             compose(*run, "--entrypoint", "/usr/local/bin/restore-check", "backup")
             compose(*run, "--entrypoint", "sh", "backup", "-ec",
                     "cmp /config/agent/holmes-observations.yaml /restore/config/agent/holmes-observations.yaml && "

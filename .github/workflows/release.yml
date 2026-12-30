@@ -6,6 +6,10 @@ on:
         description: "Validated candidate run to publish; leave empty to build without pushing"
         required: false
         type: string
+      evidence_certificate:
+        description: "Build only. Base64 of recipient public X.509 PEM for private scan reports"
+        required: false
+        type: string
       stage_release:
         description: "Upload verified release assets to a GitHub draft after promotion"
         default: false
@@ -38,11 +42,18 @@ jobs:
         run: |
           python scripts/release/test_project_version.py
           python scripts/release/test_candidate_metadata.py
+          python scripts/release/test_build_evidence.py
           python scripts/release/test_java_source_materials.py
       - name: Initialize offline acceptance configuration
         run: python scripts/init_env.py
       - name: Verify image content identity parsing
         run: python scripts/release/test_image_identity.py
+      - name: Prepare pinned bases, named targets and acceptance images
+        id: prepare
+        if: inputs.candidate_run_id == ''
+        env:
+          EVIDENCE_CERTIFICATE: ${{ inputs.evidence_certificate }}
+        run: python scripts/release/build_evidence.py prepare
       - name: Build release images
         if: inputs.candidate_run_id == ''
         run: |
@@ -64,7 +75,7 @@ jobs:
           PY
           docker compose -p causelume-release -f compose.yaml -f /tmp/release-images.json up -d --no-build --wait --wait-timeout 180 app agent checkout
           python scripts/e2e.py --env-file .env
-          python scripts/verify_candidate.py --browser --app-image ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} --agent-image ghcr.io/wangjinyangx/causelume-agent:${GITHUB_SHA}
+          python scripts/verify_candidate.py --browser --image-receipt /tmp/acceptance-images.json --backup-image causelume-evidence-backup:local --example-image causelume-evidence-example:local --app-image ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} --agent-image ghcr.io/wangjinyangx/causelume-agent:${GITHUB_SHA}
       - name: Verify candidate Holmes without provider access
         if: inputs.candidate_run_id == ''
         run: |
@@ -97,18 +108,38 @@ jobs:
         id: scan_metadata
         if: inputs.candidate_run_id == '' && steps.scan_release.outcome == 'success'
         run: python scripts/release/candidate_metadata.py create --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
+      - name: Check layer ancestry, copied files and all build inventories
+        if: always() && inputs.candidate_run_id == '' && (steps.scan_release.outcome == 'success' || steps.scan_release.outcome == 'failure')
+        run: python scripts/release/build_evidence.py collect
+      - name: Seal available scan originals, including failures
+        id: sealed
+        if: always() && inputs.candidate_run_id == '' && steps.scan_release.outcome != 'skipped'
+        env:
+          EVIDENCE_CERTIFICATE: ${{ inputs.evidence_certificate }}
+        run: python scripts/release/build_evidence.py seal
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && steps.sealed.outcome == 'success'
+        with:
+          name: build-reports-${{ github.run_attempt }}
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            /tmp/build-index.json
+            /tmp/build-reports.cms
       - name: Collect corresponding sources and candidate checksums
         id: source_materials
         if: inputs.candidate_run_id == ''
         run: |
           version=$(python -c 'import json; print(json.load(open("frontend/package.json"))["version"])')
           python scripts/release/collect_image_sources.py --app ghcr.io/wangjinyangx/causelume-app:${GITHUB_SHA} --agent ghcr.io/wangjinyangx/causelume-agent:${GITHUB_SHA} --holmes ghcr.io/wangjinyangx/causelume-holmes:${GITHUB_SHA} --holmes-archive /tmp/holmes.tar --app-archive /tmp/app.tar --agent-archive /tmp/agent.tar --version "$version" --output /tmp/sources
+          python scripts/release/build_evidence.py verify
           cp /tmp/sources/manifest.json /tmp/source-manifest.json
           python scripts/release/candidate_metadata.py verify --directory /tmp --source "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID"
           printf '%s\n' "$GITHUB_SHA" > /tmp/commit.txt
           cd /tmp
           bundle="causelume-v${version}-third-party-sources.zip"
-          sha256sum app.tar agent.tar holmes.tar candidate-metadata.json source-manifest.json commit.txt "$bundle" > candidate-SHA256SUMS
+          sha256sum app.tar agent.tar holmes.tar build-index.json build-reports.cms candidate-metadata.json source-manifest.json commit.txt "$bundle" > candidate-SHA256SUMS
           echo "bundle=/tmp/$bundle" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7.0.2
         if: always() && inputs.candidate_run_id == '' && steps.scan_metadata.outcome == 'success'
@@ -128,6 +159,8 @@ jobs:
             /tmp/holmes.tar
             /tmp/source-manifest.json
             /tmp/commit.txt
+            /tmp/build-index.json
+            /tmp/build-reports.cms
             /tmp/candidate-SHA256SUMS
             /tmp/candidate-metadata.json
             ${{ steps.source_materials.outputs.bundle }}
@@ -145,6 +178,8 @@ jobs:
               headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'User-Agent': 'Causelume-release'})
           with urllib.request.urlopen(request, timeout=30) as response:
               run = json.load(response)
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print("CANDIDATE_ATTEMPT=" + str(int(run["run_attempt"])), file=env)
           assert run['conclusion'] == 'success' and run['head_sha'] == os.environ['GITHUB_SHA'], 'Candidate did not pass for this commit'
           assert run['path'] == '.github/workflows/release.yml' and run['event'] == 'workflow_dispatch', 'Unexpected candidate workflow'
           PY
@@ -164,6 +199,7 @@ jobs:
           sha256sum -c candidate-SHA256SUMS
           test "$(cat commit.txt)" = "$GITHUB_SHA"
           python ../scripts/release/candidate_metadata.py verify --directory . --source "$GITHUB_SHA" --run-id "$CANDIDATE_RUN"
+          python ../scripts/release/build_evidence.py verify --directory . --run-id "$CANDIDATE_RUN"
           docker load -i app.tar
           docker load -i agent.tar
           docker load -i holmes.tar
