@@ -7,6 +7,9 @@ agent/diagnosis-cases.json text eol=lf
 agent/holmes-*.yaml text eol=lf
 agent/requirements.txt text eol=lf
 agent/Dockerfile text eol=lf
+backend/Dockerfile text eol=lf
+deploy/backup/Dockerfile text eol=lf
+deploy/observability/example/Dockerfile text eol=lf
 deploy/holmes/Dockerfile text eol=lf
 deploy/holmes/requirements.lock text eol=lf
 # Preserve reviewed upstream legal text bytes, including upstream spacing.

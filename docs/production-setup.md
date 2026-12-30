@@ -123,7 +123,13 @@ sh scripts/release.sh
 <details>
 <summary>维护者发布新版本：两阶段镜像工作流</summary>
 
-镜像工作流仅支持手动触发；创建源码 Tag 或 Release 不会推送镜像。第一次将 `candidate_run_id` 留空，构建、全部严重级别扫描、离线闭环并采集对应源码，输出七天保留的 `release-candidate`。检查同一提交所需 CI 后再次触发并填写成功候选运行 ID；推广加载原镜像，核对 config 摘要和有序解压层，推送完整提交号及 `v版本` 两个标签，不覆盖同标签的不同内容、不重新构建。随后实际拉取默认 Compose 镜像并运行离线闭环。
+镜像工作流仅支持手动触发；创建源码 Tag 或 Release 不会推送镜像。第一次将 `candidate_run_id` 留空，向 `evidence_certificate` 传入收件人的公开 RSA X.509 证书（PEM 文件整体编码为单行 Base64）。私钥留在受控离线环境。工作流使用 OpenSSL 3 预验收件证书，执行构建、全部严重级别扫描、离线闭环并采集对应源码，输出保留七天的 `release-candidate`。
+
+同次运行保留固定基础镜像、安装及构建阶段、验收辅助服务和三份成品的 Trivy 报告与 CycloneDX 清单。成品原有的全等级检查独立执行。工作流校对直接继承的有序层和跨阶段复制内容，按白名单密封原件。单独下载的 `build-reports-<尝试编号>` 只用于复核，失败或部分完成的尝试不能晋级。
+
+晋级前在受控目录核对附件摘要、`candidate-SHA256SUMS` 和 `build-index.json` 中的提交、运行、尝试编号、证书与密文摘要。用 `openssl cms -decrypt -binary -inform DER -in build-reports.cms -recip public.pem -inkey receiver.pem -out reports.tar.gz` 解密。核对每个成员的 SHA-256、`run.json` 的平台、镜像身份、复制记录、工具与数据库时间，以及三份原始报告与 `candidate-metadata.json` 的一致性。原件可能含敏感匹配，禁止上传明文或放进构建目录。逐项检查公告、许可和对应源码，采用可用修复并复验，保留不适用证据和暂时无法修复的风险。缺少必要报告、身份不符或已有门禁失败时停止晋级。
+
+检查同一提交所需 CI 及候选复核结果后，再次触发并填写成功候选运行 ID。填写即会推送镜像，`stage_release` 仅控制是否准备发行草稿。晋级时加载原镜像，核对 config 摘要和有序解压层，推送完整提交号及 `v版本` 两个标签，不覆盖同标签的不同内容、不重新构建。随后实际拉取默认 Compose 镜像并运行离线闭环。
 
 发布包为 `causelume-app`、`causelume-agent` 和 `causelume-holmes`，均位于 `ghcr.io/wangjinyangx`。维护者将对应源码及校验材料随版本 Release 发布，以 `images.json` 关联实际镜像，完成公开获取、真实接入及约定日常环境验收。普通使用者直接获取已发布版本，不需要执行这段流程。若另有经确认的私有目标，其访问权限与登录要求另行核对；不改变既定公开包的可见性。
 
