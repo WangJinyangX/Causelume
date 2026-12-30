@@ -15,7 +15,7 @@ COMPONENTS = ("app", "agent", "holmes")
 PREFIX = "ghcr.io/wangjinyangx/causelume-"
 SOURCE_URL = "https://github.com/WangJinyangX/Causelume"
 LABEL_PREFIX = "org.opencontainers.image."
-SCANNER_VERSION = "0.76.2"
+SCANNER_VERSION = "0.77.0"
 FINDINGS = ("Vulnerabilities", "Secrets", "Misconfigurations", "Licenses", "CryptoFindings",
             "ExperimentalModifiedFindings", "CryptoAssets", "CustomResources")
 RESULT_KEYS = {"Target", "Class", "Type", "Packages", *FINDINGS}
