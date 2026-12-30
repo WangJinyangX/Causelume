@@ -15,13 +15,13 @@ sequenceDiagram
     App->>App: 校验权限与容量，创建任务并按模式预留模型额度
     App-->>User: 返回任务编号和 PENDING 状态
     App->>Agent: Worker 提交调查范围与模型授权
-    Agent->>Source: 只读采集指标和日志
+    Agent->>Source: 只读采集指标、日志和可选调用链样本
     Source-->>Agent: 返回样本或来源错误
     Agent->>Agent: 脱敏并冻结本次证据
     alt 离线模式
         Agent->>Agent: 按规则分析
     else 已授权且有可用证据
-        Agent->>Holmes: 提供冻结指标和日志工具
+        Agent->>Holmes: 提供冻结指标和日志工具，可选摘要随提示提交
         Holmes-->>Agent: 分析、工具调用与用量
     else 真实观测源没有样本
         Agent->>Agent: 标记 skipped_no_evidence
@@ -46,7 +46,7 @@ sequenceDiagram
 | 调查结果 | `taskId,service,sourceId,mode,modelExecution,snapshotId,sampledAt,evidence,possibleCause,uncertainty,recommendation,usage`；真实源另返回 `environment,windowStart,windowEnd,completeness,observations`，共享源还返回 `team` |
 
 - **团队范围**　Java 从服务所属团队取 `slug`，例如 `settlement`。共享源必须传该值，非共享源须省略 `team`。缺少必需的团队范围、格式无效或在非共享源指定团队，检测和调查都会返回 422。未注册源在检测时返回 404，调查时返回 422。
-- **检测结果**　`available` 表示各查询是否均执行成功。`sampleStatus` 分为 `present`、`empty`、`unavailable`。检测查询 Prometheus 当前的 `up` 和 Loki 最近 5 分钟的日志。指定历史时段的覆盖情况以调查快照为准。
+- **检测结果**　`available` 表示各查询是否均执行成功。`sampleStatus` 分为 `present`、`empty`、`unavailable`。检测查询 Prometheus 当前的 `up` 和 Loki 最近 5 分钟的日志。启用 SkyWalking 时也检测最近五分钟的调用链。指定历史时段的覆盖情况以调查快照为准。
 - **时间窗口**　业务端 [`POST /api/tasks`](../backend/API.md#调查与服务证据) 最长允许 **1 小时**。内部 `POST /investigate` 将带时区的 ISO 8601 起止时间截到毫秒后校验，时长须大于零且最多 **24 小时**，越界返回 400。控制台遵循业务端限制。
 
 生产的只读注册文件由 `SOURCE_REGISTRY_FILE` 指定。`deploy/observability/sources.json` 给出本项目内部示例。数据源 `id` 必须唯一，符合 `[A-Za-z0-9_.-]{1,64}`，与 Java 服务绑定限制一致。`checkout-demo` 为保留编号。升级前请检查自定义注册文件中是否有超过 64 个字符的编号，修正后重新创建 Agent。
@@ -57,7 +57,7 @@ sequenceDiagram
 
 当前源码在诊断结束后将登记端点的地址组合摘要写入 `sourceFingerprint`，供后端核对两次冻结证据的来源。模型请求不含该摘要、端点或凭据。缺少摘要的历史调查仍能打开和并排查看。摘要只能识别登记地址是否相同，网关后端、租户或指标语义变化时应登记新编号并重新绑定。
 
-冻结前，Agent 核对 Prometheus 返回的计算时点是否等于实际窗口结束时间，并逐个核对 Loki 日志流的服务和环境标签。任一来源归属不符时，该来源记录错误并舍弃其样本，另一来源仍可独立使用。
+冻结前，Agent 核对 Prometheus 返回的计算时点是否等于实际窗口结束时间，并逐个核对 Loki 日志流的服务和环境标签。任一来源归属不符时，该来源记录错误并舍弃其样本，其余成功来源仍可独立使用。调用链的归属和采样限制见下文。
 
 - Prometheus 在窗口结束时评估固定 PromQL，以同一窗口内的 `up` 最小值及 Spring/Micrometer `http_server_requests_seconds_{count,sum}` 计数器增量计算请求量、5xx 增量和平均响应时间。计数器增量采用 Prometheus 外推语义，可能是小数。聚合平均不能解释尾延迟。未产生过 5xx 标签时该信号显示缺失。[Prometheus 查询接口](https://prometheus.io/docs/prometheus/latest/querying/api/)
 - Loki 使用相同的标签和毫秒分辨率窗口 `(start,end]`，按时间倒序请求 4 条、最多保留 3 条，额外一条用于判定截断。仅允许受控事件枚举、日志级别、HTTP 状态、毫秒耗时和时间戳进入冻结结果；其他 JSON 字段、自由文本、流标签和未知事件内容一律移除。用户可以看到 `unclassified`。原始日志仍受源端 Loki 权限和保留设置约束。[Loki 查询接口](https://grafana.com/docs/loki/latest/reference/loki-http-api/)
@@ -113,7 +113,7 @@ sequenceDiagram
 
 在 Python 3.13 虚拟环境运行 `python -m pip install --require-hashes --only-binary=:all: -r agent/requirements.txt`，再从仓库根运行 `python -m unittest discover -s agent -v`。覆盖取证并发、窗口、上游故障、标签注入、重定向、保密、费用未知和未预留拒绝。执行 `python agent/verify_observability.py` 创建独立随机名的临时 Compose 项目，运行真实 Spring Boot、Prometheus、Alloy、Loki，逐项校验 `agent/evaluation-cases.json` 的 7 类事实与限制。测试端口由 Docker 分配至回环地址，结束后清除本次临时栈及其测试卷。
 
-独立上游工具黑盒不访问外网，使用回环模型替身。以下 PowerShell 示例使用正式 v1.5.1 镜像；发布前应使用经核验的当前候选镜像引用。
+独立上游工具黑盒不访问外网，使用回环模型替身。以下 PowerShell 示例使用正式 v1.6.0 镜像；发布前应使用经核验的当前候选镜像引用。
 
 ```powershell
 $fixture = (Resolve-Path agent/verify_holmes_snapshot.py).Path
@@ -123,7 +123,7 @@ docker run --rm --network none --pull never `
   --mount "type=bind,src=$fixture,dst=/contract/verify_holmes_snapshot.py,readonly" `
   --mount "type=bind,src=$config,dst=/contract/holmes-observations.yaml,readonly" `
   --mount "type=bind,src=$models,dst=/contract/holmes-models.yaml,readonly" `
-  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.5.1 `
+  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.6.0 `
   /contract/verify_holmes_snapshot.py
 ```
 

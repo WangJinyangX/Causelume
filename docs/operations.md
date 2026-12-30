@@ -1,6 +1,6 @@
 # 单机运维手册
 
-本地 H2/checkout 演示使用 compose.yaml；Linux 单机部署使用 deploy/compose/production.yaml、deploy/compose/observability.yaml 和 PostgreSQL。配置操作见 [接入手册](production-setup.md)，当前版本升级注意事项见[版本说明](release-1.5.1.md)。历史验收见[文档索引](README.md#版本与历史验收)。
+本地 H2/checkout 演示使用 compose.yaml；Linux 单机部署使用 deploy/compose/production.yaml、deploy/compose/observability.yaml 和 PostgreSQL。配置操作见 [接入手册](production-setup.md)，当前版本升级注意事项见[版本说明](release-1.6.0.md)。历史验收见[文档索引](README.md#版本与历史验收)。
 
 根目录 `compose.yaml` 默认拉取固定版本标签的公开 app、agent 镜像，checkout 复用 agent 镜像，可选的 Holmes 由独立补丁镜像提供。生产或升级可通过 `APP_IMAGE`、`AGENT_IMAGE` 和 `HOLMES_IMAGE` 固定目标 Release 的 `images.json` 中的不可变摘要。初始化、拉取与启动命令见 [快速开始](../README.md#快速开始)。需要验证源码改动时，显式合并 `deploy/compose/build.yaml`，见 [源码开发与测试](development.md)。
 
@@ -17,7 +17,7 @@
 
 ## Linux 单机架构
 
-下图描述仓库提供的生产 Compose 及观测覆盖文件的真实组件职责；并不表示已经验收任意外部生产系统。
+下图给出生产 Compose 示例和观测覆盖文件的组件职责。默认不部署 SkyWalking。站点可通过[独立只读网关](../agent/README.md#可选调用链)向调查服务提供限量摘要，模型没有查询网关的权限。实际生产系统需独立验收。
 
 ~~~mermaid
 flowchart LR

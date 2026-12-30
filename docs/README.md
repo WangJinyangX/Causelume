@@ -25,7 +25,9 @@
 
 ## 版本与历史验收
 
-**版本 v1.5.1** · [变更与升级](release-1.5.1.md) · [正式版本和附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1)
+**版本 v1.6.0** · [变更与升级](release-1.6.0.md) · [版本和附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.6.0)
+
+[v1.5.1 变更与升级](release-1.5.1.md) · [v1.5.1 附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1)
 
 [v1.5.0 验收记录](https://github.com/WangJinyangX/Causelume/blob/7483f9809e34e579a6cb9a5fe754c041314dadfd/docs/release-1.5.0.md) · [v1.5.0 附件](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.0)
 
