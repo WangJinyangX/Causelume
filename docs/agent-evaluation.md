@@ -20,7 +20,7 @@
 
 ## 15 案回放对照
 
-同一批合成快照逐案核对摘要。使用隔离的 HolmesGPT 0.49.0 和两个冻结工具，按每案三次、至少两次通过统计。三个独立 AI 评分者分组盲评，每条输出由其中一位评分。下表是开发阶段的诊断质量实验，不能代表真人评审、生产恢复率或发布镜像验收。
+基线提交 `4b21ddd` 使用当时的默认提示 v4/v5。当前 `--prompt original` 指向 v2，不能用它复现表中的基线。对照时使用相同的 15 案并逐案核对冻结快照摘要。使用隔离的 HolmesGPT 0.49.0 和两个冻结工具，按每案三次、至少两次通过统计。三个独立 AI 评分者分组盲评，每条输出由其中一位评分。下表是开发阶段的诊断质量实验，不能代表真人评审、生产恢复率或发布镜像验收。
 
 | 模型 | v4/v5 通过案数 | v6/v7 通过案数 | 通过次数变化 | 服务调用失败次数变化 |
 |---|---:|---:|---:|---:|
@@ -62,7 +62,7 @@ python agent/evaluate.py report --output .local/evaluation
 
 真实模型评测使用启用了鉴权的隔离 Holmes，加载[冻结工具](../agent/holmes-observations.yaml)和[模型清单](../agent/holmes-models.yaml)，通过官方 Responses API。将隔离服务绑定到回环地址，设置环境变量 `HOLMES_API_KEY`。运行器默认连接 `http://127.0.0.1:5050`，可用 `--holmes-url` 改为隔离实例的地址。
 
-以下示例从仓库根目录启动隔离 Holmes，使用正式 v1.5.1 镜像（发布前请改用当前已核验的候选引用），凭据通过已有的 `HOLMES_API_KEY` 和 `OPENAI_API_KEY` 环境变量传入。使用需要代理的环境时，将容器可达的代理设置为 `HTTPS_PROXY`。
+以下示例从仓库根目录启动隔离 Holmes，使用正式 v1.6.0 镜像（发布前请改用当前已核验的候选引用），凭据通过已有的 `HOLMES_API_KEY` 和 `OPENAI_API_KEY` 环境变量传入。使用需要代理的环境时，将容器可达的代理设置为 `HTTPS_PROXY`。
 
 ```sh
 docker run --rm --name causelume-evaluation -p 127.0.0.1:5050:5050 \
@@ -74,7 +74,7 @@ docker run --rm --name causelume-evaluation -p 127.0.0.1:5050:5050 \
   -e LLM_REQUEST_TIMEOUT=60 -e LLM_RATE_LIMIT_MAX_WAIT_SECONDS=0 \
   -v "$PWD/agent/holmes-observations.yaml:/etc/causelume/config.yaml:ro" \
   -v "$PWD/agent/holmes-models.yaml:/etc/causelume/models.yaml:ro" \
-  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.5.1 -u server.py
+  --entrypoint python ghcr.io/wangjinyangx/causelume-holmes:v1.6.0 -u server.py
 ```
 
 在另一终端执行评测，结束后按 `Ctrl+C` 停止隔离 Holmes。

@@ -109,8 +109,8 @@ docker compose --project-directory . --env-file production.env -f deploy/compose
 
 1. 安装维护中的 Linux、Python 3.13、Docker Engine 和 Compose v2，启用主机时间同步。工作目录设为 /opt/causelume。Python 用于配置初始化及发布脚本；运行 app/agent 镜像无需宿主 Java、Maven 或 Node。发布脚本还会从源码构建备份/恢复维护镜像，需保留完整源码及联网构建条件。
 2. 防火墙只向外开放 SSH（限制来源）及 80/443。PostgreSQL、Agent、Holmes、Prometheus、Loki、Alertmanager 与管理指标端口通过内部网络访问。
-3. 获取待部署镜像所对应的正式 Tag 完整源码。当前页为 v1.5.1 部署布局；仅在该版本正式发布后使用对应正式 Tag。旧版 `v1.4.0` 请使用 [该 Tag 的生产接入手册](https://github.com/WangJinyangX/Causelume/blob/v1.4.0/docs/production-setup.md) 及其根目录 Compose 文件，镜像地址按现有账号前缀调整。不得将不同版本的源码部署布局与镜像混用。将 `deploy/compose/production.env.example` 复制为仓库根目录的 `production.env`。以专用部署用户运行 `python scripts/init_production.py`。Linux 上 `secrets/` 权限为 0700，其他宿主用户无法遍历。内部凭据文件权限为 0444，Compose 按服务授权单独只读挂载，使容器中不同 UID 能读取所需文件。备份服务另有整个目录的归档权限。将该目录置于部署用户控制、未公开共享的路径下。
-4. 从 [Releases](https://github.com/WangJinyangX/Causelume/releases) 下载对应正式版本的 `images.json`。v1.5.1 使用当前账号的镜像地址；旧版 [v1.4.0 的原始镜像清单](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json) 保留了迁移前的地址，使用 v1.4.0 时仅调整账号前缀为 `ghcr.io/wangjinyangx/`，保留组件名和摘要。将 `images.app.version.registryReference`、`images.agent.version.registryReference` 分别填入 `APP_IMAGE`、`AGENT_IMAGE`，将清单中的 `commit` 填入 `APP_RELEASE`。启用 Holmes 时，将 `images.holmes.version.registryReference` 填入 `HOLMES_IMAGE`。部署其他版本时使用该版本 Release 的镜像清单。
+3. 获取待部署镜像所对应的正式 Tag 完整源码。当前页为 v1.6.0 部署布局；仅在该版本正式发布后使用对应正式 Tag。旧版 `v1.4.0` 请使用 [该 Tag 的生产接入手册](https://github.com/WangJinyangX/Causelume/blob/v1.4.0/docs/production-setup.md) 及其根目录 Compose 文件，镜像地址按现有账号前缀调整。不得将不同版本的源码部署布局与镜像混用。将 `deploy/compose/production.env.example` 复制为仓库根目录的 `production.env`。以专用部署用户运行 `python scripts/init_production.py`。Linux 上 `secrets/` 权限为 0700，其他宿主用户无法遍历。内部凭据文件权限为 0444，Compose 按服务授权单独只读挂载，使容器中不同 UID 能读取所需文件。备份服务另有整个目录的归档权限。将该目录置于部署用户控制、未公开共享的路径下。
+4. 从 [Releases](https://github.com/WangJinyangX/Causelume/releases) 下载对应正式版本的 `images.json`。v1.6.0 使用当前账号的镜像地址；旧版 [v1.4.0 的原始镜像清单](https://github.com/WangJinyangX/Causelume/releases/download/v1.4.0/images.json) 保留了迁移前的地址，使用 v1.4.0 时仅调整账号前缀为 `ghcr.io/wangjinyangx/`，保留组件名和摘要。将 `images.app.version.registryReference`、`images.agent.version.registryReference` 分别填入 `APP_IMAGE`、`AGENT_IMAGE`，将清单中的 `commit` 填入 `APP_RELEASE`。启用 Holmes 时，将 `images.holmes.version.registryReference` 填入 `HOLMES_IMAGE`。部署其他版本时使用该版本 Release 的镜像清单。
 5. 编辑外部凭据及域名，先检查 Compose 配置，再运行发布脚本。已有 `deploy/observability/compose.site.yaml` 时，检查命令也需显式合并该文件，见[多团队示例](#让同名服务的告警进入各自团队)。部署依赖的角色、数据库和内部网络由配置创建。
 
 ~~~sh
@@ -167,7 +167,7 @@ Mailpit用于本地SMTP协议和业务记录测试。配置服务商后，验证
 
 ## 模型和预算
 
-默认 `AGENT_MODE=offline`。准备有效凭据后，将 `OPENAI_API_KEY` 写入专用 secret，设置 `AGENT_MODE=holmes` 和 `COMPOSE_PROFILES=holmes`。重建相应容器后，从工单人工发起。先由数据所有者批准服务和来源标识、时间窗口、指标与脱敏事件的外发，核对供应商留存和费用限制。
+默认 `AGENT_MODE=offline`。准备有效凭据后，将 `OPENAI_API_KEY` 写入专用 secret，设置 `AGENT_MODE=holmes` 和 `COMPOSE_PROFILES=holmes`。重建相应容器后，从工单人工发起。先由数据所有者批准服务和来源标识、时间窗口、指标与脱敏事件的外发，核对供应商留存和费用限制。启用调用链后，v8 提示还会携带限量冻结摘要。先另行批准摘要外发，未获批准时保持离线或关闭调用链接入。
 
 在 `production.env` 用 `HOLMES_MODEL` 选择模型，默认 `openai/gpt-6.1-sol`。取值必须与部署版本的模型清单键完全一致。更改后沿用当前生产 Compose 文件及覆盖配置，重新创建 Agent。上下文限制为 16384，输出限制为 1200，最多 4 步。 [模型清单](../agent/holmes-models.yaml) · [调查调用契约](../agent/README.md#模型与费用)
 
@@ -227,6 +227,8 @@ systemctl list-timers 'causelume-*'
 管理员可在控制台「备份与恢复」查看最近一次执行结果、最近一次成功时间和最后一次备份心跳发送状态。升级后，维护镜像需要按上面的命令重建，状态会在下一次维护任务完成后出现。生产 Compose 的 `recovery-status` 卷仅保存脱敏状态，应用以只读方式挂载。若备份距最后一次成功已超过 24 小时，页面会标记超期。实际漏报通知、收件人及整机断联由机外服务验收。
 
 ## 发布与升级
+
+切换前保存旧的镜像摘要、来源注册表、站点 Compose 覆盖、密钥和模型配置。单独保护 Prometheus、Loki、Alloy 和 Alertmanager 数据卷及外部 OAP 的恢复点。应用的 PostgreSQL 备份不包含这些数据。回退到 v1.5.1 时还原旧注册表和站点挂载，旧 Agent 会拒绝包含 `skywalking` 字段的注册表。重建服务后检查来源检测、旧任务权限与历史证据。
 
 每次升级先核对目标 Release 的 `images.json`、安全扫描与数据迁移结果。脚本先按当前源码构建备份/恢复维护镜像，失败时不停止业务。随后停止app进入备份窗口，备份失败时保留停机状态且不执行迁移，由操作者排查后恢复。应用升级时，独立migrate任务先完成迁移及权限收紧，运行进程不持迁移密码。切换代码和 production.env 前，保留与旧版本对应的配置快照。release.sh 按 Compose 解析出的 PostgreSQL 数据卷名称判断是否首装。无卷且无运行中的数据库时直接拉取；有卷、数据库正在使用该卷时，即便 app 已停也先执行加密备份，备份成功后才拉取并更新。若数据库已停或挂载不匹配，脚本在拉取和迁移前中止。用旧版本兼容的 PostgreSQL 恢复数据库服务，核对挂载和数据后再执行升级。维护中安排停止业务写入，检查未知调查与通知。发布后核对历史数据和MFA，记录实际使用提交和镜像摘要。定期扫描依赖与镜像，补丁更新重跑直接影响的恢复与业务验收。
 

@@ -4,7 +4,7 @@
 
 [![Verify](https://github.com/WangJinyangX/Causelume/actions/workflows/verify.yml/badge.svg)](https://github.com/WangJinyangX/Causelume/actions/workflows/verify.yml)
 
-**[v1.5.1](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1)** · [App](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [Agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · [Holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes)
+**[v1.6.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.6.0)** · [App](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · [Agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · [Holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes)
 
 [快速开始](#快速开始) · [一次 503 故障调查](#完成一条故障流程) · [系统架构](#系统架构) · [文档导航](docs/README.md) · [Linux 部署](docs/production-setup.md)
 
@@ -20,7 +20,7 @@
 
 想验证恢复过程，可运行[独立的 checkout 演练](#完成一条故障流程)，对照故障时的 HTTP 503 和解除后的 HTTP 200。
 
-### 对照两次调查（当前源码）
+### 对照两次调查
 
 在工单的「关联调查」里选择故障和处置后的两次成功调查，点击「对照冻结证据」。受邀协作者只能选取负责人明确分享的任务。建议取两个已结束、等长且不重叠的窗口，确认服务、环境和观测源一致。结果显示后窗减前窗的变化，缺少可比依据时保留原记录和原因。近期 checkout 快照只能并排查看。
 
@@ -45,19 +45,21 @@
 | --- | --- |
 | 发现故障 | Alertmanager 事件接入、去重、服务归属及告警恢复记录；维护静默、站内通知和可核对的邮件投递状态。 |
 | 协作处理 | 工单分派、转派、团队权限、指定调查的跨团队分享；工作台按当前团队展示待处理事项。 |
-| Agent 调查 | 只读采集指标和脱敏日志，冻结来源及窗口；离线规则或 HolmesGPT 基于同一快照分析，显示缺失、截断、工具调用和模型用量。 |
+| Agent 调查 | 只读采集指标、脱敏日志和可选调用链摘要，冻结来源及窗口；离线规则或 HolmesGPT 基于同一快照分析，显示缺失、截断、工具调用和模型用量。 |
 | 恢复与复盘 | 人工记录恢复证据，通过后关闭工单；失败或未知则继续处理，记录结构化复盘与带责任人的改进事项。 |
 | 运维治理 | 会话撤销、生产 MFA、模型额度预留与费用对账、观测接入隔离、数据库迁移和恢复检查。 |
 
 ## 快速开始
 
-推荐从正式版本 [v1.5.1](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1) 开始。需要 Git、Python 3.13、Docker Engine 或 [Docker Desktop](https://docs.docker.com/compose/install/) 与 Compose；目标镜像平台为 Linux/amd64。无需安装 Java、Maven、Node.js，也无需模型密钥。首次运行需要联网匿名获取公开镜像。本示例使用独立 Compose 项目名 `causelume-demo` 和新业务卷；确认名称未被使用、默认端口未占用。已存在同名环境或旧数据时选择另一个未使用的项目名，不要覆盖日常环境。
+先确认 [v1.6.0](https://github.com/WangJinyangX/Causelume/releases/tag/v1.6.0) 已正式发布，且附件包含 `images.json` 和 `SHA256SUMS`，再执行下方命令。预发布期间请使用[最近正式版](https://github.com/WangJinyangX/Causelume/releases/latest)及其配套文档。
+
+需要 Git、Python 3.13、Docker Engine 或 [Docker Desktop](https://docs.docker.com/compose/install/) 与 Compose；目标镜像平台为 Linux/amd64。无需安装 Java、Maven、Node.js，也无需模型密钥。首次运行需要联网匿名获取公开镜像。本示例使用独立 Compose 项目名 `causelume-demo` 和新业务卷；确认名称未被使用、默认端口未占用。已存在同名环境或旧数据时选择另一个未使用的项目名，不要覆盖日常环境。
 
 从合适的新检出位置使用 POSIX shell 或 Windows Git Bash 执行。PowerShell 请跳过 `set -e` 并逐条执行后续命令，前一条失败时先停止排查。
 
 ~~~sh
 set -e
-git clone --branch v1.5.1 --depth 1 https://github.com/WangJinyangX/Causelume.git
+git clone --branch v1.6.0 --depth 1 https://github.com/WangJinyangX/Causelume.git
 cd Causelume
 python scripts/init_env.py
 docker compose -p causelume-demo pull app agent checkout
@@ -101,6 +103,7 @@ flowchart LR
     App --> Outbox[通知 Outbox]
     Worker --> Agent[Python 只读取证]
     Agent --> Source[Checkout 或 Prometheus / Loki]
+    Agent -. 可选只读网关 .-> Trace[SkyWalking OTLP]
     Agent --> Snapshot[冻结证据]
     Snapshot --> Rules[离线规则]
     Snapshot -. 已授权 .-> Holmes[HolmesGPT]
@@ -110,23 +113,23 @@ flowchart LR
     Review --> App
 ~~~
 
-- **Java 21 / Spring Boot / Spring JDBC**：权限、事务、工单状态、调查任务、模型预算和通知；原生 ES 模块前端由 App 同源提供。
-- **Python 3.13 调查服务**：采集一次指标和脱敏日志；以来源、时间窗口、冻结标识和完整性记录观测边界。可选 HolmesGPT 仅通过两项冻结证据工具分析，不能直接执行恢复、改写业务或自动关单。模型执行及费用未知时保留状态交人工核对。[Agent 设计与契约](agent/README.md)
+- **Java 21 / Spring Boot / Spring JDBC**：权限、事务、工单状态、调查任务、双任务证据对照、模型预算和通知；原生 ES 模块前端由 App 同源提供。
+- **Python 3.13 调查服务**：一次调查冻结指标、脱敏日志和可选的调用链摘要。来源、实际窗口、冻结标识和完整性限定了证据范围。已授权的 HolmesGPT 通过两个冻结工具读取指标和日志，调用链摘要随提示提供，不能直接执行恢复、改写业务或自动关单。模型执行及费用未知时保留状态交人工核对。[Agent 设计与契约](agent/README.md)
 - **数据与部署**：本地 H2 减少首次体验的基础设施，并保留业务卷；Linux 单机方案使用独立 PostgreSQL 18、迁移账号、HTTPS、强制 TOTP 和只读查询网关。两类环境有明确的迁移与恢复路径，无需为演示部署整套生产依赖。
 
 当前架构采用单实例、单 Worker，适用于同一组织内的团队协作，不宣称独立组织多租户、横向高可用或已进行真实生产上线验收。生产观测、SMTP、异地备份、外部模型均需明确配置与单独验收。[单机运维手册](docs/operations.md) · [接入手册](docs/production-setup.md)
 
 ## 发布与验收
 
-v1.5.1 修复维护窗口内的通知竞态，补齐本队管理员的工单操作，并让诊断评分绑定到实际答案。启用 Holmes 的站点应核对模型清单是否随配置一起备份。
+v1.6.0 支持同工单的恢复前后证据对照，并可选接入 SkyWalking。启用前先备份原来源配置和观测数据，核对查询隔离与模型外发范围。
 
-[v1.5.1 变更与升级](docs/release-1.5.1.md) · [评测方法](docs/agent-evaluation.md) · [Release 与源码校验](https://github.com/WangJinyangX/Causelume/releases/tag/v1.5.1)
+[v1.6.0 变更与升级](docs/release-1.6.0.md) · [评测方法](docs/agent-evaluation.md) · [Release 与源码校验](https://github.com/WangJinyangX/Causelume/releases/tag/v1.6.0)
 
 | Compose 服务 | 公开镜像及版本 |
 | --- | --- |
-| `app` | [causelume-app](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · `v1.5.1` |
-| `agent`、`checkout` | [causelume-agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · `v1.5.1` |
-| `holmes`（可选） | [causelume-holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes) · `v1.5.1` |
+| `app` | [causelume-app](https://github.com/users/WangJinyangX/packages/container/package/causelume-app) · `v1.6.0` |
+| `agent`、`checkout` | [causelume-agent](https://github.com/users/WangJinyangX/packages/container/package/causelume-agent) · `v1.6.0` |
+| `holmes`（可选） | [causelume-holmes](https://github.com/users/WangJinyangX/packages/container/package/causelume-holmes) · `v1.6.0` |
 
 镜像均位于 `ghcr.io/wangjinyangx/`，版本对应的完整源码提交和不可变摘要见该 Release 的 `images.json`。
 
@@ -136,7 +139,7 @@ v1.5.1 修复维护窗口内的通知竞态，补齐本队管理员的工单操�
 | --- | --- |
 | [frontend/](frontend/) | 原生 ES 模块控制台、合成演示及浏览器测试，[前端说明](frontend/README.md) |
 | [backend/](backend/) | Java 业务、持久化与权限，工单 [Tickets](backend/src/main/java/io/causelume/Tickets.java)、调查 [Investigations](backend/src/main/java/io/causelume/Investigations.java) 与 [Worker](backend/src/main/java/io/causelume/InvestigationWorker.java) |
-| [agent/](agent/) | [调查编排](agent/investigator.py)、[示例证据与离线规则](agent/checkout_evidence.py)、[观测采集](agent/observability.py)、Holmes 冻结工具与回放评测 |
+| [agent/](agent/) | [调查编排](agent/investigator.py)、[示例证据与离线规则](agent/checkout_evidence.py)、[观测采集](agent/observability.py)、[可选调用链](agent/skywalking.py)、Holmes 冻结工具与回放评测 |
 | [deploy/](deploy/) | 场景 Compose、数据库、只读观测、HTTPS、备份及定时任务 |
 | [scripts/](scripts/) · [.github/](.github/) | 初始化、独立验收、安全构建、CI 与发布入口 |
 
