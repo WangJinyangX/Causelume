@@ -7,8 +7,8 @@ on:
         required: false
         type: string
       evidence_certificate:
-        description: "Build only. Base64 of recipient public X.509 PEM for private scan reports"
-        required: false
+        description: "Base64 of recipient public X.509 PEM for this run's private scan reports"
+        required: true
         type: string
       stage_release:
         description: "Add verified image receipts and checksums to the source prerelease after promotion"
@@ -218,6 +218,11 @@ jobs:
               actual = archive_identity(Path(name + '.tar'), 'ghcr.io/wangjinyangx/causelume-' + name + ':' + os.environ['GITHUB_SHA'])
               assert actual == expected, name
           PY
+      - name: Prepare the promotion runner's acceptance images
+        if: inputs.candidate_run_id != ''
+        env:
+          EVIDENCE_CERTIFICATE: ${{ inputs.evidence_certificate }}
+        run: python scripts/release/build_evidence.py prepare --helpers
       - name: Verify public corresponding sources before the first registry push
         if: inputs.candidate_run_id != ''
         env:
@@ -287,6 +292,7 @@ jobs:
           PY
           printf '%s\n' "$GITHUB_SHA" > commit.txt
       - name: Exercise the published default Compose images
+        id: exercise_published
         if: inputs.candidate_run_id != ''
         run: |
           python - <<'PY'
@@ -308,9 +314,35 @@ jobs:
           import json, subprocess
           images = json.load(open("images.json"))["images"]
           subprocess.run(["python", "scripts/verify_candidate.py", "--browser",
+                          "--image-receipt", "/tmp/acceptance-images.json",
+                          "--backup-image", "causelume-evidence-backup:local",
+                          "--example-image", "causelume-evidence-example:local",
                           "--app-image", images["app"]["version"]["registryReference"],
                           "--agent-image", images["agent"]["version"]["registryReference"]], check=True)
           PY
+      - name: Check promotion build stages and actual acceptance services
+        id: promotion_scan
+        if: always() && inputs.candidate_run_id != '' && (steps.exercise_published.outcome == 'success' || steps.exercise_published.outcome == 'failure')
+        run: python scripts/release/build_evidence.py collect --helpers
+      - name: Seal promotion reports separately from the candidate
+        id: promotion_sealed
+        if: always() && inputs.candidate_run_id != '' && (steps.promotion_scan.outcome == 'success' || steps.promotion_scan.outcome == 'failure')
+        env:
+          EVIDENCE_CERTIFICATE: ${{ inputs.evidence_certificate }}
+        run: python scripts/release/build_evidence.py seal --helpers
+      - uses: actions/upload-artifact@v7.0.2
+        if: always() && steps.promotion_sealed.outcome == 'success'
+        with:
+          name: promotion-reports-${{ github.run_attempt }}
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            /tmp/build-index.json
+            /tmp/build-reports.cms
+      - name: Require complete evidence from this promotion attempt
+        if: inputs.candidate_run_id != ''
+        run: python scripts/release/build_evidence.py verify --helpers
       - name: Verify the published Holmes image and profile
         if: inputs.candidate_run_id != ''
         run: |

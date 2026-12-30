@@ -38,6 +38,21 @@ class EvidenceTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "PostgreSQL"):
                 evidence.acceptance_images(receipt, {**databases, name: {"image": "wrong"}})
 
+    def test_promotion_uses_only_acceptance_recipes_and_all_their_inputs(self):
+        images = evidence.plan(helpers=True)
+        expected = {"base-maven", "base-jre", "example-build-base", "example-build", "example-runtime-base",
+                    "example", "base-restic", "base-postgres", "backup-tools", "backup"}
+        self.assertEqual(set(images), expected)
+        self.assertTrue(all(images.values()))
+        chains, copies = evidence.relationships(True)
+        self.assertEqual({(a, b) for a, _, b, _ in copies},
+                         {("example-build", "example"), ("base-restic", "backup")})
+        layers = {name: {"identity": {"diffIds": ["base"]}} for name in images}
+        evidence.verify_layers(layers, chains)
+        for name in ("backup-tools", "example-build", "example-runtime-base"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                evidence.verify_layers({**layers, name: {"identity": {"diffIds": ["other"]}}}, chains)
+
     def test_reject_sibling_stage(self):
         images = {key: {"identity": {"diffIds": ["a"]}} for key in evidence.plan()}
         images["agent-python"]["identity"]["diffIds"].append("b")
@@ -104,6 +119,20 @@ class EvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 evidence.verify(root, "commit", "33")
             (reports / "run.json").write_text("{}")
+            evidence.seal(root, "commit", helpers=True)
+            with patch.dict(os.environ, {"CANDIDATE_ATTEMPT": "3"}):
+                evidence.verify(root, "commit", "33", helpers=True)
+            helper_files = json.loads((root / "build-index.json").read_bytes())["sha256"]
+            self.assertEqual(set(helper_files), {"run.json", "progress.json"} |
+                             {name + suffix for name in (*evidence.plan(True), *evidence.SERVICES)
+                              for suffix in (".json", ".cdx.json")})
+            with self.assertRaises(ValueError):
+                evidence.verify(root, "commit", "33")
+            (reports / "backup.cdx.json").rename(reports / "absent")
+            evidence.seal(root, "commit", helpers=True)
+            with self.assertRaisesRegex(ValueError, "Incomplete"):
+                evidence.verify(root, "commit", "33", helpers=True)
+            (reports / "absent").rename(reports / "backup.cdx.json")
             evidence.seal(root, "commit")
             evidence.verify(root, "commit", "33")
             with patch.dict(os.environ, {"GITHUB_RUN_ID": "41", "GITHUB_RUN_ATTEMPT": "2",

@@ -54,9 +54,11 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], text=True).strip()
 
 
-def plan():
+def plan(helpers=False):
     images = {}
     for name, (folder, context, targets) in RECIPES.items():
+        if helpers and name in COMPONENTS:
+            continue
         recipe = ROOT / folder / "Dockerfile"
         for ref in re.findall(r"^FROM (\S+)", recipe.read_text(), re.M):
             if ref == "scratch" or ref in targets:
@@ -69,9 +71,17 @@ def plan():
         for target in targets:
             images[name + "-" + target.removeprefix(name + "-")] = (recipe, context, target)
         images[name] = None if name in COMPONENTS else (recipe, context, None)
-    if set(images) != {n for chain in CHAINS for n in chain} | {n for edge in COPIES for n in edge[::2]}:
+    chains, copies = relationships(helpers)
+    if set(images) != {n for chain in chains for n in chain} | {n for edge in copies for n in edge[::2]}:
         raise ValueError("Incomplete build coverage")
     return images
+
+
+def relationships(helpers):
+    if not helpers:
+        return CHAINS, COPIES
+    return ([chain for chain in CHAINS if chain[-1].startswith(("example", "backup"))],
+            [edge for edge in COPIES if edge[2] in ("example", "backup")])
 
 
 def tag(name, source):
@@ -80,8 +90,8 @@ def tag(name, source):
     return "causelume-evidence-" + name + ":local"
 
 
-def prepare(source):
-    for name, spec in plan().items():
+def prepare(source, helpers=False):
+    for name, spec in plan(helpers).items():
         if isinstance(spec, str):
             docker("pull", "--platform", "linux/amd64", spec)
             docker("tag", spec, tag(name, source))
@@ -138,8 +148,8 @@ def maven_inputs(image):
     return entries
 
 
-def verify_layers(images):
-    for chain in CHAINS:
+def verify_layers(images, chains=CHAINS):
+    for chain in chains:
         for parent, child in zip(chain, chain[1:]):
             layers = images[parent]["identity"]["diffIds"]
             if not layers or images[child]["identity"]["diffIds"][:len(layers)] != layers:
@@ -198,7 +208,7 @@ def acceptance_images(receipt, production):
     return {name: receipt[name] for name in SERVICES}
 
 
-def collect(directory, source):
+def collect(directory, source, helpers=False):
     output = directory / "build-reports"
     output.mkdir()
     result = {**context(source), "images": {}, "copies": [], "maven": {}}
@@ -212,9 +222,12 @@ def collect(directory, source):
         docker("tag", ref, tag(name, source))
     trivy = ["run", "--rm", "-v", str(directory / "trivy-cache") + ":/root/.cache/trivy",
              "-v", str(directory) + ":/scan", SCANNER]
-    # The original strict scans have populated both databases. Keep the same database for all inputs.
+    # Only the candidate runner already populated both databases during the strict scans.
+    if helpers:
+        docker(*trivy, "image", "--download-db-only")
+        docker(*trivy, "image", "--download-java-db-only")
     result["version"] = docker(*trivy, "--version")
-    for name, spec in (plan() | services).items():
+    for name, spec in (plan(helpers) | services).items():
         (output / "progress.json").write_text(json.dumps({**result, "checking": name}, indent=2))
         image = tag(name, source)
         archive = directory / (name + ".tar")
@@ -241,8 +254,9 @@ def collect(directory, source):
         if name not in COMPONENTS:
             archive.unlink()
     (output / "progress.json").write_text(json.dumps({**result, "checking": "copies"}, indent=2))
-    verify_layers(result["images"])
-    for parent, src, child, dst in COPIES:
+    chains, copies = relationships(helpers)
+    verify_layers(result["images"], chains)
+    for parent, src, child, dst in copies:
         content = filesystem(tag(parent, source), src)
         if content != filesystem(tag(child, source), dst):
             raise ValueError("File content differs between " + parent + " and " + child)
@@ -260,11 +274,11 @@ def encrypt(archive, encrypted):
         return digest(pem)
 
 
-def seal(directory, source):
+def seal(directory, source, helpers=False):
     # Explicitly include only the reports. Never archive runner state or the checkout.
     output = directory / "build-reports"
-    files = [directory / (n + suffix) for n in COMPONENTS for suffix in ("-scan.json", "-scan.exit")]
-    files.extend(output / (n + suffix) for n in (*plan(), *SERVICES) for suffix in (".json", ".cdx.json"))
+    files = [] if helpers else [directory / (n + suffix) for n in COMPONENTS for suffix in ("-scan.json", "-scan.exit")]
+    files.extend(output / (n + suffix) for n in (*plan(helpers), *SERVICES) for suffix in (".json", ".cdx.json"))
     files.append(output / "progress.json")
     files.append(output / "run.json")
     available = {f.name: digest(f) for f in files if f.is_file() and not f.is_symlink()}
@@ -281,18 +295,22 @@ def seal(directory, source):
     (directory / "build-index.json").write_text(json.dumps(index, indent=2) + "\n")
 
 
-def verify(directory, source, run):
+def verify(directory, source, run, helpers=False):
     index = json.loads((directory / "build-index.json").read_bytes())
-    expected = {"run.json", "progress.json"} | {n + suffix for n in COMPONENTS for suffix in ("-scan.json", "-scan.exit")}
-    expected.update(n + suffix for n in (*plan(), *SERVICES) for suffix in (".json", ".cdx.json"))
-    receipt = json.loads((directory / "candidate-metadata.json").read_bytes())["reports"]
-    for name in COMPONENTS:
-        if index["sha256"].get(name + "-scan.json") != receipt[name]["reportSha256"]:
-            raise ValueError("Release scan differs from candidate receipt")
+    expected = {"run.json", "progress.json"}
+    expected.update(n + suffix for n in (*plan(helpers), *SERVICES) for suffix in (".json", ".cdx.json"))
+    attempt = os.environ["GITHUB_RUN_ATTEMPT"]
+    if not helpers:
+        attempt = os.environ.get("CANDIDATE_ATTEMPT", attempt)
+        expected.update(n + suffix for n in COMPONENTS for suffix in ("-scan.json", "-scan.exit"))
+        receipt = json.loads((directory / "candidate-metadata.json").read_bytes())["reports"]
+        for name in COMPONENTS:
+            if index["sha256"].get(name + "-scan.json") != receipt[name]["reportSha256"]:
+                raise ValueError("Release scan differs from candidate receipt")
     current = context(source)
     if (index["source"] != source or index["run"] != run or index["scanner"] != SCANNER
             or index["pipWheel"] != current["pipWheel"] or not re.fullmatch("[a-f0-9]{64}", index["recipient"])
-            or index["attempt"] != os.environ.get("CANDIDATE_ATTEMPT", os.environ["GITHUB_RUN_ATTEMPT"])
+            or index["attempt"] != attempt
             or any(not re.fullmatch("[a-f0-9]{64}", v) for v in index["sha256"].values())
             or index["recipes"] != current["recipes"] or set(index["sha256"]) != expected
             or index["encrypted"] != digest(directory / "build-reports.cms")):
@@ -302,6 +320,7 @@ def verify(directory, source, run):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("prepare", "collect", "seal", "verify"))
+    parser.add_argument("--helpers", action="store_true", help="Only the promotion runner's acceptance builds")
     parser.add_argument("--directory", type=Path, default=Path("/tmp"))
     parser.add_argument("--run-id", default=os.environ["GITHUB_RUN_ID"])
     args = parser.parse_args()
@@ -309,13 +328,13 @@ def main():
     if args.action == "prepare":
         with tempfile.TemporaryDirectory() as tmp:
             encrypt(Path(__file__), Path(tmp) / "check.cms")
-        prepare(source)
+        prepare(source, args.helpers)
     elif args.action == "collect":
-        collect(args.directory, source)
+        collect(args.directory, source, args.helpers)
     elif args.action == "seal":
-        seal(args.directory, source)
+        seal(args.directory, source, args.helpers)
     else:
-        verify(args.directory, source, args.run_id)
+        verify(args.directory, source, args.run_id, args.helpers)
 
 
 if __name__ == "__main__":
