@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
@@ -62,7 +63,7 @@ def enrolled(app, name, password):
     return client
 
 
-def exercise(origin, keys, management_token):
+def exercise(origin, keys, management_token, *, v9):
     app = origin("app", 8080)
     example = origin("example-service", 8085)
     mail = Client(origin("mail", 8025))
@@ -93,14 +94,44 @@ def exercise(origin, keys, management_token):
     def now():
         return datetime.now(timezone.utc)
 
-    start = now() - timedelta(seconds=30)
-    for _ in range(3):
-        try:
-            with urlopen(Request(example + "/example/error", data=b""), timeout=5):
-                raise AssertionError("example fault did not fire")
-        except HTTPError as error:
-            assert error.code in (502, 503)
-        time.sleep(2)
+    labels = 'service="example-service",environment="local"' + ('' if v9 else ',team="default"')
+
+    def observed_events(left, right):
+        # The file also contains plain Spring startup logs. Select only the two demo events.
+        query = '{' + labels + '} | json | __error__="" | event=~"request_failed|health_ok"'
+        logs = Client(origin("loki", 3100)).call("/loki/api/v1/query_range?" + urlencode({
+            "query": query, "start": int(left.timestamp()) * 10**9 + 1, "end": int(right.timestamp()) * 10**9 + 1}))
+        return [stream["stream"]["event"] for stream in logs["data"]["result"] for _ in stream["values"]]
+
+    def samples(left, right, action):
+        events = observed_events(left, right)
+        if events.count("request_failed" if action == "error" else "health_ok") < 2:
+            return False
+        status = 503 if action == "error" else 200
+        counter = 'http_server_requests_seconds_count{' + labels + f',status="{status}"' + '}'
+        metrics = Client(origin("prometheus", 9090)).call("/api/v1/query?" + urlencode({
+            "query": f"sum(increase({counter}[8s]))", "time": right.isoformat()}))
+        return any(float(row["value"][1]) > 0 for row in metrics["data"]["result"])
+
+    def traffic(action, status):
+        start = now().replace(microsecond=0) + timedelta(seconds=1)
+        # Leave a scrape on either side of the requests, with two equally long windows.
+        time.sleep(max(0, (start + timedelta(seconds=2) - now()).total_seconds()))
+        for _ in range(2):
+            assert_http_status(Request(example + "/example/" + action, data=b""), status)
+        end = start + timedelta(seconds=8)
+        time.sleep(max(0, (end - now()).total_seconds()))
+        wait_for("fixed window log and counter " + action, lambda: samples(start, end, action), timeout=20)
+        return start, end
+
+    warmup = now() - timedelta(seconds=1)
+    assert_http_status(Request(example + "/example/error", data=b""), 503)
+    assert_http_status(Request(example + "/example/healthy", data=b""), 200)
+    wait_for("warm-up observations", lambda: admin.call(f"/api/services/{sid}/source-check"),
+             lambda result: all(check["sampleStatus"] == "present" for check in result["checks"]))
+    wait_for("warm-up events", lambda: observed_events(warmup, now()),
+             lambda events: {"request_failed", "health_ok"} <= set(events))
+    start, end = traffic("error", 503)
     event = {"labels": {"service": "example-service", "severity": "critical", "alertname": "CandidateFailure"},
              "annotations": {"summary": "Candidate example failure"}, "startsAt": start.isoformat()}
     manager.call("/api/v2/alerts", [{**event, "endsAt": (now() + timedelta(minutes=10)).isoformat()}])
@@ -115,31 +146,48 @@ def exercise(origin, keys, management_token):
     owner.call(route + "/actions", {"action": "START", "version": ticket["version"], "note": "Inspect example errors"})
     print("PASS real Alertmanager webhook, automatic assignment, inbox and SMTP delivery", flush=True)
 
-    task = owner.call("/api/tasks", {"ticketId": ticket["id"], "requestId": str(uuid4()),
-                      "windowStart": start.isoformat(), "windowEnd": now().isoformat()})
-    task = wait_for("offline investigation", lambda: owner.call(f"/api/tasks/{task['id']}"),
-                    lambda item: item["status"] in ("SUCCEEDED", "FAILED"))
-    assert task["status"] == "SUCCEEDED", task["error"]
-    result = task["result"]
-    assert result["mode"] == "offline" and result["sourceId"] == "prom-loki" and result["snapshotId"]
-    observations = result["observations"]
-    assert any(s["signal"] == "errors" and s["value"] > 0 for s in observations["metrics"]["samples"])
-    assert any(s["event"] == "request_failed" for s in observations["logs"]["samples"])
-    print("PASS offline investigation with real Prometheus counter and Loki log in one snapshot", flush=True)
+    def freeze(left, right, event_name):
+        task = owner.call("/api/tasks", {"ticketId": ticket["id"], "requestId": str(uuid4()),
+                          "windowStart": left.isoformat(), "windowEnd": right.isoformat()})
+        task = wait_for("offline investigation", lambda: owner.call(f"/api/tasks/{task['id']}"),
+                        lambda item: item["status"] in ("SUCCEEDED", "FAILED"))
+        assert task["status"] == "SUCCEEDED", task["error"]
+        result = task["result"]
+        assert result["mode"] == "offline" and result["sourceId"] == "prom-loki" and result["snapshotId"]
+        views = result["observations"]
+        assert any(s["event"] == event_name for s in views["logs"]["samples"]), views
+        return task, {s["signal"]: s["value"] for s in views["metrics"]["samples"]}
+
+    task, before = freeze(start, end, "request_failed")
+    assert before["errors"] > 0
+    ids = [task["id"]]
+    note = "Checked recovery and service health"
+    if not v9:
+        second, after = freeze(*traffic("healthy", 200), "health_ok")
+        assert after["requests"] > 0 and after["errors"] == 0 and after["min_up"] == 1, after
+        ids.append(second["id"])
+        pair = owner.call(f"/api/tasks/compare?before={ids[0]}&after={ids[1]}")
+        assert pair["comparable"] and not pair["reasons"], pair["reasons"]
+        assert [pair[key]["id"] for key in ("before", "after")] == ids
+        assert pair["deltas"]["errors"] == -before["errors"]
+        assert "重新采样" in task["result"]["recommendation"]
+        note = f"Investigations #{ids[0]} and #{ids[1]}: resampled after HTTP 503, verified HTTP 200"
+        print("PASS frozen Prometheus and Loki comparison, 503 to 200", flush=True)
 
     manager.call("/api/v2/alerts", [{**event, "endsAt": now().isoformat()}])
     ticket = wait_for("Alertmanager resolved delivery", lambda: owner.call(route),
                       lambda item: any(e["action"] == "ALERT_RESOLVED" for e in item["timeline"]))
     assert ticket["status"] == "PROCESSING"
     ticket = owner.call(route + "/actions", {"action": "VERIFY", "version": ticket["version"],
-                        "verification": "PASSED", "note": "Checked recovery and service health"})
+                        "verification": "PASSED", "note": note})
     review = {"impact": "Synthetic test requests", "startedAt": start.isoformat(), "endedAt": now().isoformat(),
               "cause": "Explicitly injected example fault", "uncertainty": "Candidate traffic only"}
     owner.call(route + "/actions", {"action": "CLOSE", "version": ticket["version"], "note": "Candidate review",
                                     "postmortem": review})
     report = owner.call(route + "/export?format=json", {})
     assert report["ticket"]["status"] == "CLOSED" and report["ticket"]["cause"] == review["cause"]
-    assert report["investigations"][0]["id"] == task["id"] and report["timeline"]
+    assert [item["id"] for item in report["investigations"]] == ids
+    assert any(row["action"] == "VERIFY" and row["note"] == note for row in report["timeline"])
     print("PASS recovery signal, human verification, structured review, closure and authorized export", flush=True)
     return admin
 
@@ -356,7 +404,7 @@ def main():
             assert_runtime_permissions("postgres")
             def origin(service, port):
                 return "http://" + compose("port", service, str(port))
-            admin = exercise(origin, keys, env["CONTRACT_MANAGEMENT_TOKEN"])
+            admin = exercise(origin, keys, env["CONTRACT_MANAGEMENT_TOKEN"], v9=args.v9_recovery)
             if not args.v9_recovery:
                 invite = exercise_teams(origin, admin, keys, enrolled, wait_for, ROOT / "frontend/tests/live-teams.mjs" if args.browser else None)
                 status = compose("exec", "-T", "postgres", "psql", "-U", "causelume_owner", "-d", "causelume", "-Atc",

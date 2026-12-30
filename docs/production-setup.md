@@ -149,7 +149,9 @@ Mailpit用于本地SMTP协议和业务记录测试。配置服务商后，验证
 
 部署配置位于 deploy/observability。为应用增加 Prometheus/Micrometer 入口和日志采集路径，统一 service/environment 标签。Prom 抓取配置、Alloy 文件路径及标签可以用配置接入。注册数据源仅由服务端维护，服务目录只选择批准的 sourceId。不同 Compose 项目接入时使用 [专用网络和只读日志卷示例](../deploy/observability/README.md)，主机配置保存为 deploy/observability/compose.site.yaml，发布脚本会自动加载并随备份保存。
 
-生产 Agent 通过查询网关访问数据源；该网络没有 Loki 写入端点直连。网关仅允许固定GET查询与健康路径，实际查询仍受标签、时段、记录数和响应上限约束。数据库及模型密钥不进入浏览器。
+生产 Agent 通过查询网关访问数据源；该网络没有 Loki 写入端点直连。网关仅允许固定 GET 查询与健康路径，实际查询仍受标签、时段、记录数和响应上限约束。数据库及模型密钥不进入浏览器。
+
+内置网关未开放调用链查询。生产 Agent 仅接入内部 backend 和 query 网络。使用站点专用 Compose 覆盖文件让只读网关在 query 网络可达，仅向 Agent 挂载独立的 trace_reader 凭据，不要为此开放通用出网。已有独立、按团队隔离的 SkyWalking 查询网关时，按[可选调用链](../agent/README.md#可选调用链)登记只读地址，重建 Agent 后先检测，再核对一份已结束窗口的脱敏样本。启用前评估额外存储、查询资源和保留周期。关闭时移除该字段、重建 Agent，确认检测只列出原有两源。已冻结的历史样本仍按原任务权限可见。
 
 服务编辑绑定环境、sourceId、serviceLabel 与负责人，先做连接检测。随后触发一次受控实际故障，验证告警、邮件、调查和人工恢复。告警恢复不会自行关闭工单。没有样本或来源不可达时应保留失败/不完整证据。
 

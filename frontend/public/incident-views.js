@@ -1,12 +1,13 @@
 import { button, esc, header, icon, label, navLink, panel, pill, sourceLabel, time } from "./views.js";
 
+const signals = { min_up: "采集状态", requests: "请求增量", errors: "5xx 增量", mean_seconds: "平均响应（秒）" };
+
 function sourceSamples(source) {
   const state = { ok: "有样本", empty: "无样本", error: "查询失败", pending: "等待窗口开始" };
-  const signals = { min_up: "采集状态", requests: "请求增量", errors: "5xx 增量", mean_seconds: "平均响应（秒）" };
   const samples = source.source === "prometheus"
     ? source.samples.map(sample => esc(signals[sample.signal] || sample.signal) + " " + esc(sample.value)).join(" · ")
     : source.samples.map(sample => [
-        time(Number(BigInt(sample.timestampNs) / 1000000n)), esc(sample.level), esc(sample.event),
+        time(Number(BigInt(sample.timestampNs) / 1000000n)), esc(sample.kind || sample.level), esc(sample.event),
         sample.status ? "HTTP " + esc(sample.status) : "",
         sample.duration_ms != null ? esc(sample.duration_ms) + " ms" : "",
       ].filter(Boolean).join(" · ")).join("<br>");
@@ -77,7 +78,42 @@ function report(t, mode) {
     "</div>" + toolRecord(r, t.modelBilling);
 }
 
-export function taskDetail(t, { tickets, admin, actorId, teamNames }) {
+export function comparisonForm(tasks, older = false) {
+  const ids = tasks.map(t => t.id).sort((a, b) => b - a);
+  if (ids.length < 2 && !older) return "";
+  const options = selected => ids.map(id =>
+    '<option value="' + id + '"' + (id === selected ? " selected" : "") + '>调查 #' + id + '</option>').join("");
+  return '<form data-compare><label>前窗<select name="before">' + options(ids[1]) +
+    '</select></label><label>后窗<select name="after">' + options(ids[0]) +
+    '</select></label><button type="submit"' + (ids.length < 2 ? " disabled" : "") + '>对照冻结证据</button>' +
+    (older ? '<button type="button">加载更早的成功调查</button><p role="status"></p>' : "") + '</form>';
+}
+
+function comparisonPage({ before, after, comparable, reasons, deltas }) {
+  const column = (task, title) => {
+    const r = task.result;
+    const scope = [r.team, r.service, r.environment, r.sourceId].filter(Boolean).join(" / ");
+    return '<div><h2>' + title + ' · ' + navLink("tasks/" + task.id, "调查 #" + task.id) +
+      '</h2><p class="task-context">' + esc(scope) + '</p>' + evidencePanel(r, r.sourceId) +
+      (r.limitation ? '<p class="notice">' + esc(r.limitation) + '</p>' : "") +
+      '<div class="panel analysis"><section><h3>可能原因</h3><p>' + esc(r.possibleCause) +
+      '</p></section><section><h3>不确定性</h3><p>' + esc(r.uncertainty) +
+      '</p></section><section><h3>处理建议</h3><p>' + esc(r.recommendation) + '</p></section></div>' +
+      toolRecord(r, task.modelBilling) + '</div>';
+  };
+  const changes = comparable ? '<div class="task-meta">' + Object.entries(signals).map(([key, label]) =>
+    '<span>' + label + ' <strong>' + (deltas[key] > 0 ? "+" : "") +
+    (key === "min_up" && deltas[key] === 0 ? "不变" : esc(deltas[key])) + '</strong></span>').join("") +
+    '</div>' : '<ul>' + reasons.map(reason => '<li>' + esc(reason) + '</li>').join("") + '</ul>';
+  return navLink("tickets/" + before.ticketId, "工单 #" + before.ticketId) +
+    header("冻结证据对照", navLink("tasks/" + after.id + "?after=" + before.id, "交换前后窗")) +
+    panel(comparable ? "可比 · 后窗减前窗" : "不可比 · 仅并排查看", '<div class="pad">' + changes +
+      '<p>指标变化不能确认恢复。请核对实际请求，并在工单中人工验证。</p></div>') +
+    '<div class="investigation comparison">' + column(before, "前窗") + column(after, "后窗") + '</div>';
+}
+
+export function taskDetail(t, { tickets, admin, actorId, teamNames, comparison }) {
+  if (comparison) return comparisonPage(comparison);
   const ticket = tickets[0];
   const r = t.result;
   const mode = t.mode ?? r?.mode;
@@ -209,7 +245,9 @@ export function detail(t, data) {
     header("#" + t.id + "　" + t.title, ticketActions(t, data, related)) +
     '<section class="panel" aria-label="工单信息">' + facts + progress(t.status) + '</section>' +
     '<div class="ticket-layout"><div>' + review(t) + history(t, params) + '</div><div class="ticket-aside">' +
-    panel("关联调查", '<div class="pad stack">' + (investigations || "暂无调查任务") + '</div>',
+    panel("关联调查", '<div class="pad stack">' +
+      (data.demo ? "" : comparisonForm(related.filter(t => t.status === "SUCCEEDED"), relatedTotal > related.length)) +
+      (investigations || "暂无调查任务") + '</div>',
       relatedTotal > related.length ? navLink("tasks?ticketId=" + t.id, "查看全部 " + relatedTotal + " 项") : "") +
     (invites?.length ? panel("跨团队协作者", '<div class="pad">' + invites.map(invite =>
       '<p>' + esc(invite.username) + ' ' + button("inviteRevoke:" + invite.id, "撤销邀请") + '</p>').join("") + '</div>') : "") +

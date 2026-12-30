@@ -162,7 +162,7 @@ function ticketTable(tickets, teamNames) {
   );
 }
 const workLabels = { mine: "我的待处理", unassigned: "待派工或交接", recovery: "待验证恢复" };
-const sourceLabels = { prometheus: "Prometheus", loki: "Loki", checkout: "checkout" };
+const sourceLabels = { prometheus: "Prometheus", loki: "Loki", skywalking: "SkyWalking", checkout: "checkout" };
 export const sourceLabel = (source) => sourceLabels[source] || source;
 export const navLink = (page, title) =>
   '<a href="#' + esc(page) + '">' + esc(title) + " →</a>";

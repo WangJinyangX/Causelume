@@ -25,6 +25,60 @@ const overview = { workItems: { mine: blankWork, unassigned: blankWork, recovery
   activeCriticalAlerts: 0, latestTask: null };
 const pending = { id: 5, ticketId: 7, status: "PENDING" };
 
+test("冻结证据按前后窗对照，交换顺序后重读，撤权后清空", async ({ page }) => {
+  const task = id => ({ id, ticketId: 7, status: "SUCCEEDED", result: {
+    sourceId: "prom-loki", snapshotId: "snap-" + id, service: "orders", environment: "local",
+    evidence: [{ source: "sample", detail: "HTTP " + (id === 5 ? 503 : 200) }],
+    observations: { traces: { source: "skywalking", status: "ok", samples: [{
+      kind: "SERVER", timestampNs: "1793505600100000001", event: id === 5 ? "span_error" : "span_ok", duration_ms: 40,
+    }] } },
+    possibleCause: "需核对依赖", uncertainty: "只有两次请求", recommendation: "复查服务日志",
+  } });
+  let revoked = false;
+  await serve(page, (path, body, params) => {
+    if (path === "/tasks/page") return { body: { items: [task(6), task(5), pending], total: 3 } };
+    if (path === "/tasks/compare") {
+      if (revoked) return { status: 404, body: { message: "记录不存在" } };
+      const [before, after] = ["before", "after"].map(k => task(Number(params.get(k))));
+      return { body: { before, after, comparable: before.id === 5, reasons: ["实际窗口重叠或顺序相反"],
+        deltas: { min_up: 0, requests: 1, errors: -2, mean_seconds: -0.15 } } };
+    }
+  });
+  await page.goto("/#tickets/7");
+  await expect(page.getByLabel("前窗")).toHaveValue("5");
+  await button(page, "对照冻结证据").click();
+  await expect(page.locator(".comparison > div").first()).toContainText("HTTP 503");
+  await expect(page.locator(".comparison > div").first()).toContainText("SERVER · span_error · 40 ms");
+  await expect(page.locator(".comparison > div").last()).toContainText("HTTP 200");
+  await expect(page.getByText("5xx 增量 -2")).toBeVisible();
+  await page.getByRole("link", { name: /交换前后窗/ }).click();
+  await expect(page.getByText("实际窗口重叠或顺序相反")).toBeVisible();
+  await expect(page.getByText("5xx 增量 -2")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  revoked = true;
+  await page.reload();
+  await expect(page.getByText(/记录不存在/)).toBeVisible();
+  await expect(page.getByText("HTTP 503")).toHaveCount(0);
+});
+
+test("保留后窗选择并跨页选取更早的成功调查", async ({ page }) => {
+  await serve(page, (path, body, params) => {
+    if (path !== "/tasks/page") return;
+    const older = params.get("page") === "2";
+    const items = older ? [{ ...pending, id: 1, status: "SUCCEEDED" }] :
+      Array.from({ length: 20 }, (_, i) => ({ ...pending, id: 21 - i, status: i ? "FAILED" : "SUCCEEDED" }));
+    return { body: { items, size: 20, total: 21, page: older ? 2 : 1 } };
+  });
+  await page.goto("/#tickets/7");
+  await expect(button(page, "对照冻结证据")).toBeDisabled();
+  await button(page, "加载更早的成功调查").click();
+  await expect(page.getByLabel("前窗")).toHaveValue("1");
+  await expect(page.getByLabel("后窗")).toHaveValue("21");
+  await expect(button(page, "对照冻结证据")).toBeEnabled();
+  await expect(button(page, "加载更早的成功调查")).toBeHidden();
+});
+
 test("严格生产 CSP 下概览按真实队列数量显示比例", async ({ page }) => {
   const config = readFileSync(new URL("../../deploy/caddy/Caddyfile", import.meta.url), "utf8");
   const policy = config.match(/Content-Security-Policy "([^"]+)"/)[1];
